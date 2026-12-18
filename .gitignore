@@ -6,6 +6,7 @@
 !/runs/training/behaviors/
 /runs/training/behaviors/*
 !/runs/training/behaviors/index.html
+!/runs/training/behaviors/trends-ui.js
 *.exe
 *.ptx
 *.obj

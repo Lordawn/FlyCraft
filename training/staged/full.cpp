@@ -72,7 +72,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  for(U i=0;i<q;i++){std::vector<R> ww(e);readExact(ww.data(),e*8);call("cuMemcpyHtoD_v2",(D)(a.w+i*e),ww.data(),size_t(e)*8);std::vector<R> back(e);download(back.data(),a.w+i*e,e);if(memcmp(ww.data(),back.data(),size_t(e)*8))fail("weights");}
  a.flow=mem<Funnel>(cap*48);a.spikesTotal=mem<U>(states);
  a.bits=mem<U>(cap*a.words);a.stamp=mem<U>((states+31)/32);a.work=mem<U>((states+31)/32);a.spikes=mem<U>(states);
- a.time=mem<U>(states);a.until=mem<U>(states);a.hist=mem<U>(size_t(states)*H);a.top=mem<U>(states);
+ a.until=mem<U>(states);a.hist=mem<U>(size_t(states)*H);a.top=mem<U>(states);
  a.v=mem<R>(states);a.rates=mem<R>(cap*1312);a.score=mem<R>(q*e);a.edges=mem<U>(q*e);
  a.pos=mem<R>(q*L);a.neg=mem<R>(q*L);a.sizes=mem<U>(q);
  a.input=mem<R>(88+4096*6+300+q*4,true);a.cells=mem<Cell>(4096);
@@ -92,7 +92,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
 
  const U span=1;
  const bool audit=getenv("FLY_STAGED_AUDIT")!=nullptr;
- a.pending=mem<U>(states);a.air=mem<float>(16*50700);a.recHistory=mem<R>(117*cap);
+ a.air=mem<float>(16*50700);a.recHistory=mem<R>(117*cap);
  P diffuse=kernel("diffuse"),sources=kernel("injectSources"),landClimate=kernel("landClimate"),chemo=kernel("chemoAudio");
  a.packet=mem<R>(1000000);a.eyeGen=mem<U>(288*cap);a.hits=mem<EyeHit>(288*cap);a.active=mem<U>(1312);
  P rays=kernel("rays"),eyes=kernel("eyeChannels"),active=kernel("activeInputs");
@@ -112,7 +112,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  }
  call("cuMemcpyHtoD_v2",(D)a.heads,heads.data(),n*4);
  call("cuMemcpyHtoD_v2",(D)a.buds,buds.data(),buds.size()*sizeof(Bud));
- a.n=q*N;sub=0;
+ a.n=q*N;sub=0;run(kernel("indexInputs"),(a.n+T-1)/T);
  call("cuStreamSynchronize",P(nullptr));run(init,1);a.n=states;run(setup,1);if(fixture)run(kernel("fieldFixture"),1);call("cuStreamSynchronize",stream);
  if(argc==2&&std::string(argv[1])=="--test"){
   run(kernel("tests"),1);call("cuStreamSynchronize",stream);World test={};download(&test,a.world,1);
@@ -225,8 +225,8 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  zero(a.stampRound,states);zero(a.body,q);zero(a.world,1);zero(a.cells,4096);zero(a.before,4096);
  zero(a.hist,size_t(states)*H);zero(a.top,states);zero(a.digest,capacity*4);
  if(a.xReady)zero(a.xReady,overlayWords*cap);
- zero(a.bits,q*a.words);zero(a.lastFire,states);zero(a.v,states);zero(a.pending,states);
- zero(a.time,states);zero(a.until,states);zero(a.spikesTotal,states);zero(a.flow,q*48);
+ zero(a.bits,q*a.words);zero(a.lastFire,states);zero(a.v,states);
+ zero(a.until,states);zero(a.spikesTotal,states);zero(a.flow,q*48);
  zero(a.air,16*50700);zero(a.recHistory,117*q);zero(a.active,1312);zero(a.hits,288*q);zero(a.eyeGen,288*q);
  zero(a.pos,q*L);zero(a.neg,q*L);zero(a.sizes,q);
  }

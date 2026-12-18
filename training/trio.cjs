@@ -13,7 +13,7 @@ function course(route){
  const {plan:base,success}=require(route==='staged'?'./staged/plan.cjs':'./general/plan.cjs')
  const plan={...base,route,worlds:[32],gender:'sha256-shuffle-v1',targets:route==='explore'?null:base.targets}
  function pick([h],round){
-  assert.equal(h.length,round-1)
+  assert.equal(h.length,round-1);assert(Number.isInteger(round)&&round>0&&round<=plan.rounds)
   const recent=h.filter(x=>!x.scene).slice(-4)
   const past=j=>h.filter(x=>x.scene===j)
   const missing=j=>recent.length&&recent.every(x=>!success(x,j))

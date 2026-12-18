@@ -53,10 +53,10 @@ struct Task{
  Bud* buds;U* heads;U* stampRound;
  U *xOffset,*xOut,*xBit,*xReady;
  ChangeList* changes;Cell* before;
- float *air;R *recHistory;U *pending;R *packet,*staticTable;EyeHit *hits;U *eyeGen,*active;
+ float *air;R *recHistory;R *packet,*staticTable;EyeHit *hits;U *eyeGen,*active;
  Field* field;U founders,scene,level,variant,females;Funnel* flow;U* spikesTotal;U qty,e,n,words,seed,nfixed,all,learn,side,paired;
  U *xr,*xs,*lastFire;R *xw;B *isKC;
- U *row,*src,*out,*index,*dst,*offset,*bits,*stamp,*work,*spikes,*time,*until,*hist,*top,*fixed,*voice;
+ U *row,*src,*out,*index,*dst,*offset,*bits,*stamp,*work,*spikes,*until,*hist,*top,*fixed,*voice;
  unsigned short* port;
  B *channel,*always;
  R *w,*base,*v,*rates,*score,*pos,*neg,*decay;

@@ -140,7 +140,7 @@ function encode(a){
  for(let j=0;j<np;j++,p+=6)impactWaves.push({u:a[p],v:a[p+1],power:a[p+2],h:a[p+3],t:a[p+4]*dt,solid:!!a[p+5]})
  if((a.length-p)%20)throw Error('Truncated sensory geometry')
  const changed=new Set()
- for(;p<a.length;p+=20)terrainChange(a,p,changed)
+ for(;p<a.length;p+=20){terrainChange(a,p,changed);if(job.cudaVision&&frameTick>1)refreshColumn(terrainView[a[p]].c)}
  for(const c of changed)rebuildFence(c)
  for(const v of growing){
   const done=sat(1-(v.due-frameTick)*(v.wet?3:1)/500)
@@ -160,7 +160,7 @@ function encode(a){
   if(!job.cudaVision&&(s.condition.length!==4||s.spectrum.length!==32||(!job.cudaVision&&(!s.eye||s.eye.length!==864))||s.odor.length!==16||s.touch.length!==8||s.footWave.length!==6))throw Error('Incomplete sense packet')
   const r=frameRates.subarray(1312*i,1312*i+1312)
   if(!job.cudaVision)encodeRates(s,r);liveSamples++
-  for(let j=0;j<1312;j++)if(r[j])activePorts[j]=1
+  if(!job.cudaVision)for(let j=0;j<1312;j++)if(r[j])activePorts[j]=1
  }
  return job.cudaVision?visionPacket():frameRates
 }

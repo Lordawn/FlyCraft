@@ -22,19 +22,34 @@ for(const c of columns.values()){
   indexBlock(bounds(matrix,surfaceColor.getHex(),c),staticBins)
  }
 }
+// Reuse only color conversion, never world matrices or bounds.
+const materialRGB=new WeakMap()
+function currentRGB(c){
+ let v=materialRGB.get(c)
+ if(!v||v.r!==c.r||v.g!==c.g||v.b!==c.b){
+  v={r:c.r,g:c.g,b:c.b,value:c.getHex()}
+  materialRGB.set(c,v)
+ }
+ return v.value
+}
+let frameObjects=[]
 function movingGeometry(objects){
+ frameObjects=objects
  mobileBins.clear()
  for(const obj of objects){
   let mask=0
   for(const actor of colony){
    const b=actor.body
-   if(obj!==actor.mesh&&b.hp>0&&hypot(obj.position.x-b.x,obj.position.z-b.z)<=16)mask|=1<<actor.info.slot
+   if(obj===actor.mesh||b.hp<=0)continue
+   const u=obj.position.x-b.x,v=obj.position.z-b.z,d2=u*u+v*v
+   // Away from the boundary squared distance is sufficient for membership.
+   if(d2<255.99999999||(d2<=256.00000001&&hypot(u,v)<=16))mask|=1<<actor.info.slot
   }
   if(!mask)continue
   obj.updateMatrixWorld(true)
   obj.traverseVisible(m=>{
    if(m.isMesh){
-    const b=bounds(m.matrixWorld,m.material.color.getHex())
+    const b=bounds(m.matrixWorld,currentRGB(m.material.color))
     b.mask=mask;indexBlock(b,mobileBins)
    }
   })
@@ -138,6 +153,7 @@ function climate(objects,day){
  for(const field of compoundFields.values())field.advance(wind)
  if(!job.cudaVision)for(const field of [aroma,vapour,moisture,heat,greenOdor,batOdor,rabbitOdor,meatOdor])field.advance(wind)
  for(const obj of objects){
+  if(!obj.visible)continue
   const mat=obj.userData.surface,p=obj.position
   if(mat.compounds)for(const [name,rate] of Object.entries(mat.compounds)){
    if(!Number.isFinite(rate)||rate<=0)continue
@@ -190,7 +206,7 @@ function healthSense(hp){
 }
 function sense(advanceClimate=true){
  const day=sat(.5+2*sin((hour()-6)*PI/12))
- const objects=scene.children.filter(o=>o.visible&&o.userData.surface)
+ const objects=frameObjects
  if(advanceClimate)advanceSources()
  if(advanceClimate&&climateTick++%2===0)climate(objects,day)
  const optical=job.cudaVision?{left:0,right:0,light:0,floor:0}:vision(day)
@@ -199,8 +215,11 @@ function sense(advanceClimate=true){
  const spectrum=Array(32).fill(0),footWave=Array(6).fill(0)
  const dx=sin(angle),dz=-cos(angle)
  for(const obj of objects){
+  if(!obj.visible)continue
   const m=obj.userData.surface,p=obj.position
-  const u=p.x-x,v=p.z-z,h=p.y+.45-y,d=hypot(u,v)
+  const u=p.x-x,v=p.z-z,h=p.y+.45-y
+  if(abs(u)>10.00000001||abs(v)>10.00000001)continue
+  const d=hypot(u,v)
   if(d>10)continue
   if(m.tones)for(const tone of m.tones)addSound(spectrum,u,v,h-.45,dx,dz,tone.hz,tone.amplitude)
   if(m.vibration)addSound(spectrum,u,v,h,dx,dz,m.frequency/(2*PI),m.vibration)

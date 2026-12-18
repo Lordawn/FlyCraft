@@ -6,6 +6,15 @@ KERNEL(resetOverlay){
  if(!a.body[f].dead)return;
  for(U i=blockIdx.x*T+threadIdx.x;i<overlayWords;i+=gridDim.x*T)a.xReady[f*overlayWords+i]=0;
 }
+// Immutable during a round. Low 17 bits hold a one-based structural edge,
+// bit 17 an incoming overlay flag, and bits 18..29 a sensory address + 1.
+static_assert(GROW*32u < (1u<<17));
+KERNEL(indexInputs){
+ U j=blockIdx.x*T+threadIdx.x;
+ if(j>=a.n)return;
+ U port=a.port[j];
+ a.heads[j]|=(U(a.xr[j]!=a.xr[j+1])<<17)|((port==65535?0u:port+1u)<<18);
+}
 KERNEL(fire){
  World& s=*a.world;
  U t=s.tick*5+sub+1;
@@ -15,13 +24,16 @@ KERNEL(fire){
   U j=p;
   U f=j/N,i=j%N;
   U source=a.field?a.body[f].pedigree.source:f,ref=source*N+i;
-  R v=a.v[j];U until=a.until[j];
+  // Dispatch and integration run in separate kernels. The upper bit
+  // flags queued native pages; the lower 31 bits hold the exact refractory deadline.
+  // At most 1,000,000 ticks * 5 substeps + 10, including frozen runs.
+  R v=a.v[j];const U state=a.until[j],until=state&0x7fffffffu;
   // All retained, non-refractory neurons receive independent counter noise.
-  bool pending=a.pending[j]!=0;
-  U bud=a.heads[ref];
-  if(pending)a.pending[j]=0;
+  const bool pending=(state>>31)!=0;
+  const U inputs=a.heads[ref],bud=inputs&0x1ffffu;
+  if(pending){a.until[j]=until;
   U start=a.row[i],lo=a.offset[i]+a.words*f,hi=a.offset[i+1]+a.words*f;
-  if(pending)for(U page=lo;page<hi;page++){
+  for(U page=lo;page<hi;page++){
    U m=a.bits[page];if(!m)continue;
    a.bits[page]=0;
    while(m){
@@ -29,8 +41,9 @@ KERNEL(fire){
     v+=a.w[source*a.e+k];m&=m-1;
    }
   }
+  }
   // Sparse side edges transmit only real readout spikes, one neural substep later.
-  if(t>1&&a.xr[ref]!=a.xr[ref+1]){
+  if(t>1&&(inputs&0x20000u)){
    U startX=a.xr[ref],endX=a.xr[ref+1];
    for(U first=startX;first<endX;first+=32){
     U bits=~0u;
@@ -60,7 +73,7 @@ KERNEL(fire){
    const U noise=mix(mix(j^0x708c4b31u)^mix(t+0x6a09e667u)^mix(a.seed^0xc2b2ae35u));
    const R perturbation=.01*((R(noise)+.5)*0x1p-31-1.);
    v=fmax(-1.,v*.935+perturbation);
-   R prob=a.port[ref]==65535?0.:a.rates[f*1312+a.port[ref]];
+   U port=inputs>>18;R prob=port?a.rates[f*1312+(port-1)]:0.;
    if(prob>0.&&R(mix(j^((t-1)*0x9e3779b9u)^a.seed))*0x1p-32<prob*.24)v+=1.1;
    if(v>=1.){
     if(a.learn){
@@ -82,7 +95,7 @@ KERNEL(fire){
   }else if(!a.all&&v>=1.&&!a.always[i]){
    a.spikes[atomicAdd(&s.spikes,1u)]=j|0x80000000u;
   }
-  a.v[j]=v;a.time[j]=t;
+  a.v[j]=v;
  }
 }
 KERNEL(dispatch){
@@ -110,7 +123,7 @@ KERNEL(prop){
    if((pre==SECRETE||pre==MATING_OPEN)&&coupled(pre,a.channel[map+v]))continue;
    U bit=1u<<(b&31);
    U prev=atomicOr(a.bits+f*a.words+a.offset[v]+b/32,bit);
-   if(!prev)atomicExch(a.pending+f*N+v,1u);
+   if(!prev)atomicOr(a.until+f*N+v,0x80000000u);
   }
  }
 }

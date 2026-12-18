@@ -17,6 +17,18 @@ function packBins(bins,buffer,origin,dynamic){
 const fixedBins=job.cudaVision?new Float64Array(1200000):null
 const dynamicPacket=job.cudaVision?new Float64Array(1000000):null
 const fixedTable=fixedBins?.subarray(0,fixedBins&&packBins(staticBins,fixedBins,0,false))
+const rayAngles=Array.from({length:64},(_,k)=>{
+ const side=k>>5,j=k%32,col=j%16
+ const bearing=((side?col:15-col)+.5+.22*(j>>4))*PI/18-.21
+ return [(side?1:-1)*bearing,max(0,cos(bearing*.75))]
+})
+// A fresh sampler owns each world's cache. Terrain deltas mark dirty columns.
+const climateColumns=new Float64Array(4225)
+function refreshColumn(c){
+ const wet=natural(c.x,c.z)===0?2:c.wet?1:0
+ climateColumns[(c.z+32)*65+c.x+32]=(clamp(round(c.height),-1,10)+1)*4+wet
+ dynamicPacket[19+(c.x+32)*65+c.z+32]=+!!c.cleared
+}
 function visionPacket(){
  // Keep V8 trigonometry to avoid platform-dependent last-bit changes.
  const buf=dynamicPacket
@@ -25,7 +37,7 @@ function visionPacket(){
   const el=.71-row*.246
   buf[1+row]=sin(el);buf[10+row]=cos(el)
  }
- for(const c of columns.values())buf[19+(c.x+32)*65+c.z+32]=+!!c.cleared
+ if(frameTick===1)for(const c of columns.values())refreshColumn(c)
  for(let k=0;k<slotsN;k++){
   const b=colony[k].body,A=b.angle,start=4244+k*198
   buf[start]=historyEpoch[k]
@@ -34,9 +46,9 @@ function visionPacket(){
    const sign=side?1:-1
    buf[start+2+side]=b.x+sign*.21*cos(A);buf[start+4+side]=b.z+sign*.21*sin(A)
    for(let j=0;j<32;j++){
-    const col=j%16,bearing=((side?col:15-col)+.5+.22*(j>>4))*PI/18-.21
+    const angleData=rayAngles[side*32+j]
     const off=start+6+(side*32+j)*3
-    buf[off]=sin(A+sign*bearing);buf[off+1]=-cos(A+sign*bearing);buf[off+2]=max(0,cos(bearing*.75))
+    buf[off]=sin(A+angleData[0]);buf[off+1]=-cos(A+angleData[0]);buf[off+2]=angleData[1]
    }
   }
  }
@@ -94,10 +106,7 @@ function finishPacket(buf,off){
  data[0]=+advanceAir;data[1]=airBank;data[2]=.052*sin(age*.11)
  if(advanceAir)airBank=1-airBank
  data[3]=airBank;data[4]=airSources.length/2
- if(advanceAir)for(const c of columns.values()){
-  const wet=natural(c.x,c.z)===0?2:c.wet?1:0
-  data[6+(c.z+32)*65+c.x+32]=(clamp(round(c.height),-1,10)+1)*4+wet
- }
+ if(advanceAir)data.set(climateColumns,6)
  let at=4231+74*slotsN
  data.set(baseProfiles,at);at+=48;data.set(audioPorts.slice(0,32),at);at+=32
  data.set(airSources,at);at+=airSources.length

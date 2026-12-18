@@ -250,7 +250,7 @@ KERNEL(resetCells){
  U f=blockIdx.y;
  if(!a.body[f].dead||(a.field&&a.body[f].pedigree.died!=a.world->tick))return;
  for(U i=blockIdx.x*T+threadIdx.x;i<N;i+=gridDim.x*T){
-  U j=f*N+i;a.v[j]=0.;a.until[j]=0;a.top[j]=0;a.lastFire[j]=0;if(a.field)a.time[j]=0;
+  U j=f*N+i;a.v[j]=0.;a.until[j]=0;a.top[j]=0;a.lastFire[j]=0;
   for(U k=a.offset[i];k<a.offset[i+1];k++)a.bits[f*a.words+k]=0;
  }
 }
