@@ -1,0 +1,77 @@
+FlyCraft Community License 1.0 (FCL-1.0)
+Copyright (c) 2026 Lordawn and respective contributors
+
+Source available. No closed-source use. No commercial use without prior
+specific written approval from Lordawn. This is a custom license.
+The English text and MODEL_LICENSE.md govern. LICENSE.zh-CN.md is a translation.
+
+1. Scope
+"Project" means the original software, scripts, documentation and assets of
+FlyCraft published under this license by Lordawn (GitHub @Lordawn), including
+the original FlyCraft material in earlier revisions of this repository to the
+extent Lordawn controls it. Third-party material remains under its own terms.
+See THIRD_PARTY.md. No rights in third-party data, marks or patents are granted.
+Nothing here limits rights that need no permission under applicable law or
+platform rights already granted under GitHub's terms, including viewing and
+forking public repositories on GitHub.
+
+2. Permission
+Subject to all terms below, each rights holder grants you a worldwide,
+nonexclusive, royalty-free license to run, study, copy, modify, train with,
+host and redistribute the Project for noncommercial purposes. You may run the
+unmodified public release locally without republishing it. By exercising
+permissions under this license you agree to its conditions, including the
+model conditions in MODEL_LICENSE.md, incorporated here by reference. If you
+do not agree, do not exercise these permissions.
+
+3. No closed source
+A covered version includes modifications, ports and combined works incorporating
+the Project, including integrations into applications, libraries and services.
+You may not incorporate the Project into a closed-source product. Independent
+works merely aggregated with it or communicating at arm's length through a
+standard interface are not automatically covered. This does not exempt use of
+the Project or its models from sections 4 and 5.
+
+Make the complete corresponding source of every modified or combined version
+publicly available free of charge under this same license as soon as it is
+created, including internal versions. Keep it available throughout use,
+distribution and hosting. For every copy, binary, deployment or network service,
+provide a prominent direct source link to the exact version, accessible without
+registration, payment or a confidentiality agreement. An unchanged upstream
+release may link to its exact upstream revision while available. Include the
+preferred editable form, build and installation scripts, configuration,
+dependency versions and instructions needed to reproduce and run the covered
+version. Do not include credentials or personal data. Supply safe placeholders.
+Do not use obfuscation, technical locks or additional terms to deny these rights.
+If you cannot meet these conditions, you have no permission for that use.
+
+4. Commercial use
+Any direct or indirect commercial purpose requires PRIOR, specific, written
+approval by Lordawn. This includes sale, licensing for consideration, paid or
+ad-supported services, monetized content, consulting, contract work, internal
+business use, product development, commercial research, training, evaluation,
+distillation, deployment and use for competitive advantage, even when access
+is free. Academic or nonprofit status does not exempt a commercial purpose.
+Approval must identify the beneficiary, permitted use, scope and duration.
+Silence, attribution, payment alone or acceptance of a contribution gives no
+approval. Approval waives only the commercial restriction within its stated
+scope. It never permits closed source or closed models. It does not grant
+rights controlled by others. See COMMERCIAL.md.
+
+5. Models and notices
+Comply with MODEL_LICENSE.md for supplied models and for models you produce
+through exercise of these permissions, even if you later change engines.
+Keep all copyright, attribution, license and disclaimer notices. Supply this
+license and MODEL_LICENSE.md, identify changes and dates, preserve third-party
+notices and pass on the same terms for covered material. No endorsement implied.
+Independent research findings, facts and papers need not be licensed under
+these terms solely because they report results.
+
+6. Termination and disclaimer
+Noncompliance automatically terminates your permissions. Stop the unauthorized
+use. Reinstatement requires written approval from the relevant rights holders.
+Compliant downstream recipients retain their own permissions. All rights not
+granted are reserved. To the extent permitted by law the material is provided
+AS IS, without warranties, including merchantability, fitness for a particular
+purpose or noninfringement. The authors and rights holders disclaim liability
+for damages arising from its use to the fullest extent permitted by law.

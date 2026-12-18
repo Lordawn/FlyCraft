@@ -1,0 +1,5 @@
+{
+  "crossoverPerPair": 0.10,
+  "mutationPerAllele": 0.00001,
+  "mutationStep": 0.08
+}

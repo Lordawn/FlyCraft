@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FlyCraft · FlyMind · 溪谷观察站</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#9adbf4;color:white;font:14px "Microsoft YaHei",sans-serif;overflow:hidden;user-select:none}body>canvas{display:block;cursor:grab}body>canvas:active{cursor:grabbing}
+header,aside,footer,section,#msg{position:fixed;z-index:1;background:#10292deb;box-shadow:0 5px 20px #16332722;border:1px solid #ffffff28;border-radius:18px;backdrop-filter:blur(10px)}
+header{left:24px;top:24px;padding:13px 19px;display:flex;gap:13px;align-items:center}strong{font:bold 23px Arial;letter-spacing:-1px}small{display:block;font-size:11px;color:#c3dada;letter-spacing:1px;margin-top:4px}svg{width:36px;fill:#bdfa85}aside{right:24px;top:24px;width:232px;padding:17px 19px}b{color:#bdfa85}i{font: bold 14px Consolas;float:right;color:#fff}hr{border:0;border-top:1px solid #ffffff21;margin:14px 0}p{margin:9px 0;font-size:13px;color:#d4e6e9}meter{display:block;width:100%;height:7px;background:#355055;border:none;border-radius:5px;margin:8px 0 15px}meter::-webkit-meter-bar{background:none;border:0}meter::-webkit-meter-optimum-value{background:#bcf882;border-radius:5px}meter::-webkit-meter-suboptimum-value,meter::-webkit-meter-even-less-good-value{background:#ff945a}
+footer{bottom:24px;left:50%;transform:translateX(-50%);display:flex;padding:6px;gap:4px;white-space:nowrap}button{cursor:pointer;border:none;background:none;color:white;padding:11px 16px;border-radius:12px;font:inherit}button:hover{background:#ffffff20}button.on{background:#bcf882;color:#142d2a;font-weight:bold}section{left:24px;bottom:24px;padding:10px}#map{display:block;border-radius:10px}section small{text-align:center}#msg{bottom:100px;left:50%;transform:translateX(-50%);padding:9px 18px;pointer-events:none}
+@media(max-width:850px){section{display:none}header,aside{transform:scale(.78);transform-origin:top left;left:8px;top:8px}aside{transform-origin:top right;left:auto;right:8px}button{padding:10px}footer{bottom:10px}}
+</style><link rel="stylesheet" href="web/habitat.css">
+<header><svg viewBox="0 0 36 36"><path d="M15 3h6v5h4v7h-4v14h-2v4h-2v-4h-2V15h-4V8h4zM3 12h6v4h4v7H9v3H2V15h1zm30 0h-6v4h-4v7h4v3h7V15h-1z"/></svg><div><strong>FlyCraft</strong><small>FlyMind · 生态观察</small></div></header>
+<div id="clock">第 1 天</div><aside><i id="time">00:00</i><b id="state">正在载入连接组</b><hr><p>年龄 / 寿命<i id="lifeAge"></i></p><p>生命值<i id="hp"></i></p><meter id="life" max="100"></meter><p>饥饿值<i id="hunger"></i></p><meter id="hungry" max="100"></meter><p>体力<i id="energy"></i></p><meter id="bar" min="0" max="100" low="25" high="50" optimum="90"></meter><p>飞行距离<i id="dist"></i></p><p>进食次数<i id="count"></i></p><p>挖掘 / 种植<i id="soil"></i></p><p>种子库存 / 拾取<i id="seedCount"></i></p><p>生长中 / 已成熟<i id="cropCount"></i></p><p>下方土壤<i id="moisture"></i></p><p>击败夜蝠<i id="wins"></i></p><hr><p>放电神经元<i id="spikes">—</i></p><small id="backend">FlyWire v783 · FP64 · CPU</small></aside>
+<article id="sensory">
+<div class="eyehead">左复眼 <span>16 × 9</span><strong>右复眼</strong></div>
+<canvas id="eyes" width="332" height="96"></canvas>
+<p>气味 · 左 / 右 <i id="nose"></i></p>
+<p>挥发气体 · 左 / 右 <i id="volatilePair"></i></p>
+<p>同种雄性 · 左 / 右 <i id="malePheromonePair"></i></p>
+<p>同种雌性 · 左 / 右 <i id="femalePheromonePair"></i></p>
+<p>同种合计 · 左 / 右 <i id="pheromonePair"></i></p>
+<p>环境声 · 左 / 右 <i id="soundPair"></i></p>
+
+<p>足底振动 % <i id="footWave"></i></p>
+<p>嗅谱 % <i id="chem"></i></p><p>卵成熟 / 负载 <i id="eggSense"></i></p><p>微气候 <i id="climate"></i></p>
+<div id="stimuli"><span>甜</span><span>苦</span><span>水</span><span>振动</span><span>触觉</span><span>痛觉</span></div>
+<p>六足 / 翅膀 <i id="limbs"></i></p>
+<p title="当前生命值直接编码为四组感受强度">体况感受 <i id="condition"></i></p>
+<p>内感受 <i id="phys"></i></p></article>
+<div id="workshop"><button id="workTab">物资与生态 ▾</button><span id="holding"></span><div id="bag"></div><div id="ledger" hidden></div></div><section><canvas id="map" width="150" height="150"></canvas><button id="layer">生态地图　⇄　气味</button></section>
+<div id="msg">拖动旋转视角 · 滚轮缩放</div>
+<div id="event">自主观察</div><footer><button id="follow" class="on">跟随</button><button id="topview">俯视</button><button id="pause">Ⅱ　暂停</button><button id="speed">1×</button><button id="reset" hidden>重生</button></footer>
+<script src="web/vendor/three.min.js"></script><script src="web/wiring.js"></script><script src="web/brain.js"></script><script src="web/world.js"></script><script src="web/habitat.js"></script><script src="web/senses.js"></script><script src="web/labor.js"></script><script src="web/locomotion.js"></script><script src="web/population.js"></script><script src="web/workshop.js"></script></html>
