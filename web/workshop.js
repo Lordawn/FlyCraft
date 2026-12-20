@@ -13,7 +13,7 @@ const meatPiles=[]
 function dropMeat(u,v,kind,roll=Math.random()){
  if(!Object.hasOwn(meatDropChance,kind)||roll>=meatDropChance[kind])return false
  ecologyLog[{rabbit:'meatRabbit',fly:'meatFly',bat:'meatBat'}[kind]]++
- return depositMeat(u,v)
+ return leaveGoods('meat',1,columns.get(key(u,v)))
 }
 function depositMeat(u,v){
  const existing=meatPiles.find(f=>key(f.position.x,f.position.z)===key(u,v))
@@ -24,9 +24,7 @@ function depositMeat(u,v){
  box(f,.11,.31,0,.12,.035,.25,0xffc1a2)
  f.position.set(u,ground(u,v),v);scene.add(f);meatPiles.push(f);return true
 }
-function nearbyMeat(){
- return meatPiles.find(f=>hypot(x-f.position.x,z-f.position.z)<1.2&&abs(y-f.position.y-.65)<1.65)
-}
+
 function takeMeat(f){
  const i=meatPiles.indexOf(f)
  if(i<0)return false
@@ -178,9 +176,9 @@ function deposit(c,kind,placed=false){
 function lift(c){
  if(hasLoad()||!c?.node||c.crop)return false
  const n=c.node
- pack[n.kind]++;pack.recent=n.kind
+ const resource=n.kind
  retire(n.mesh);nodes.delete(key(c.x,c.z));c.height--;c.soil=n.soil;c.node=null;settleWater(c)
- dug++;ecologyLog.mined++;note('拾取 · '+itemNames[n.kind])
+ dug++;ecologyLog.mined++;leaveGoods(resource,1,c);note('采集掉落 · '+itemNames[resource])
  return true
 }
 function place(c,kind){
@@ -263,19 +261,18 @@ function heldKind(){
 }
 function leaveGoods(k,n=1,c=columns.get(key(x,z))){
  if(!c)return false
- if(k==='food'){fruit(c.x,c.z);return true}
- if(k==='meat')return depositMeat(c.x,c.z)
  const same=[...groundGoods].find(p=>p.c===c&&p.k===k)
- if(same){same.n+=n;return true}
+ if(same){same.n+=n;same.mesh.userData.portions=same.n;same.mesh.position.y=c.height;return true}
  const mesh=new T.Group()
  mesh.position.set(c.x,c.height,c.z);scene.add(mesh)
+ mesh.userData.surface=k==='food'?{sugar:1,aroma:.48}:k==='meat'?{protein:1}:{};mesh.userData.portions=n
  const i=[...stockKeys,'fence'].indexOf(k)
  box(mesh,(i%3-1)*.25,.12,(Math.floor(i/3)-1)*.22,.21,.22,.2,[0x82878c,0x98552b,0x835735,0xab7456,0xd48a54,0xfcb043,0xa03529,0x4295ea,0xe8d694,0xbc7b38][i])
  groundGoods.add({c,k,n,mesh});return true
 }
 function takeGround(p,n=1){
  if(!groundGoods.has(p)||p.n<n)return false
- p.n-=n;if(!p.n){retire(p.mesh);groundGoods.delete(p)}return true
+ p.n-=n;p.mesh.userData.portions=p.n;if(!p.n){retire(p.mesh);groundGoods.delete(p)}return true
 }
 function nearGoods(k){
  return [...groundGoods].filter(p=>(!k||k===p.k)&&hypot(x-p.c.x,z-p.c.z)<1.65&&abs(y-p.c.height)<2.5)
@@ -310,6 +307,7 @@ function pickupGround(){
  return !!p&&startTask('carry',p.c,()=>{
   if(hasLoad()||!takeGround(p))return false
   if(p.k==='seed')seeds++;else pack[p.k]++
+  if(p.k==='meat')ecologyLog.meatCollected++
   return true
  })
 }

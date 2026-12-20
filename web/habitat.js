@@ -35,12 +35,7 @@ function dropSeed(roll=Math.random()){
  message('采食 · 获得 1 粒种子')
  return true
 }
-function harvest(f){
- const c=columns.get(key(f.position.x,f.position.z))
- if(hasLoad()||!c||c.node||c.station||!c.soil||(!c.stack.length&&c.cleared))return
- editCell(c,false)
- carried=c;dug++;return true
-}
+
 function available(c){
  return c?.soil&&!c.fence&&!c.node&&!c.station&&!sprouts.some(p=>p.c===c)&&
   !trees.some(t=>hypot(t.x-c.x,t.z-c.z)<2.5)&&

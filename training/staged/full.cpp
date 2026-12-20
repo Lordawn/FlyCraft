@@ -201,7 +201,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  }
  U ports[1312];download(ports,a.active,1312);array("activeInputs",ports,1312);
  printf(",\"profile\":{\"changedCellBytes\":%llu,",(unsigned long long)snapshot.cellBytes);printf("\"deviceWait\":%.5f,\"exchange\":%.5f,\"downloadAndPack\":%.5f,\"inputBytes\":%.0f}",deviceWait,exchange,snapshot.packMs,snapshot.inputBytes);
- array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
+ array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("pickedFood",s.pickedFood,cap);array("heldEaten",s.heldEaten,cap);array("gathered",s.gathered,43);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
  printf("}\n");fflush(sinkPipe);
  static_assert(sizeof(Funnel)==14*4);
  if(!field){

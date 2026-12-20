@@ -20,7 +20,7 @@ const economy={rationFuel:0,healedHP:0,healingFuel:0,
 const laborEvents=[]
 function laborLog(kind,job){
  if(!headless)return
- laborEvents.push({event:'work',tick:round(age/dt),id:identity(),kind,task:job.type,intent:job.cmd?.intent,
+ laborEvents.push({event:'work',tick:round(age/dt),id:identity(),kind,task:job.type,source:job.source,intent:job.cmd?.intent,
   start:job.start,steps:job.steps,done:job.done,cost:job.cost,paid:job.paid,
   cell:job.c?[job.c.x,job.c.z]:null,energy})
  if(laborEvents.length>1024)laborEvents.shift()
@@ -47,7 +47,10 @@ function finishTask(result,bag=pack){
  const j=bag.job
  if(!j)return
  economy[result]++;economy.tasks[j.type][result]++
- if(result==='finished'&&j.c&&['dig','stone','ore','wood','chop','place','buildFence','dismantle','install','gate','hinge'].includes(j.type))
+ if(result==='finished'&&j.type==='collect'){
+   const log=economy.gathered??={};log[j.source]=(log[j.source]||0)+1
+ }
+ if(result==='finished'&&j.c&&['dig','stone','ore','wood','chop','place','buildFence','dismantle','install','gate','hinge'].includes(j.source))
   groundPulse(j.c.x,j.c.z,.65)
  if(bag===pack)laborLog(result,j)
  else if(headless)laborEvents.push({event:'work',tick:round(age/dt),id:j.id,kind:result,task:j.type,paid:j.paid,done:j.done,steps:j.steps})
@@ -58,13 +61,13 @@ function killed(source,bag=pack){
  bag.dead=source;economy.deaths[source]++
  finishTask('interrupted',bag)
 }
-function startTask(type,c,commit){
+function startTask(type,c,commit,source=type){
  if(['stone','wood','dig','ore','chop','unload','collect','harvest','dismantle','carry'].includes(type)&&hasLoad())return false
- const [seconds,raw]=laborRules.costs[type]
+ const [seconds,raw]=laborRules.costs[source]
  const cost=raw*laborRules.workScale
  if(pack.job||!hp||hurt>0||age<pack.cool||impact!==Infinity||court.locked)return false
  if(energy+1e-8<cost){economy.denied++;pack.cool=age+.4;return false}
- const j={id:identity(),type,c,commit,start:round(age/dt),steps:round(seconds/dt),done:0,cost,paid:0,cmd:{...action},motor:signal.motor.slice()}
+ const j={id:identity(),type,source,c,commit,start:round(age/dt),steps:round(seconds/dt),done:0,cost,paid:0,cmd:{...action},motor:signal.motor.slice()}
  pack.job=j
  economy.started++
  const row=economy.tasks[type]??={started:0,finished:0,interrupted:0,invalid:0,spent:0}
@@ -126,45 +129,57 @@ function planStore(t,store,choice,f=null,intent=null){
  }
  return false
 }
-function collectMeat(){
- const f=nearbyMeat()
- return !!f&&startTask('collect',columns.get(key(f.position.x,f.position.z)),()=>{
-  if(!takeMeat(f))return false
-  pack.meat++;ecologyLog.meatCollected++;return true
- })
-}
-function planGrip(a,site,intent=null){
+function planCollection(){
  if(hasLoad())return false
- if(!intent&&pickupGround())return true
- if(!intent&&!a.hinge&&!a.fitGate&&a.variant%3===1){
+ let target=null,best=1.5
+ function consider(c,kind,ref,d,limit){
+  if(!c||d>=best||d>=limit||abs(y-c.height)>=2.5)return
+  target={c,kind,ref};best=d
+ }
+ for(const f of [...fruits,...meatPiles]){
+  const p=f.position,meat=!!f.userData.surface.protein
+  if(abs(y-p.y-.65)>=1.65)continue
+  consider(columns.get(key(p.x,p.z)),meat?'meat':f.userData.farmed?'harvest':'food',f,hypot(x-p.x,z-p.z),meat?1.2:1.15)
+ }
+ const block=localCell(c=>c.node&&!c.crop)
+ if(block)consider(block,block.node.kind,block.node,hypot(x-block.x,z-block.z),1.5)
+ const tree=localCell(c=>!c.cleared&&trees.some(t=>t.x===c.x&&t.z===c.z),1.46)
+ if(tree)consider(tree,'chop',null,hypot(x-tree.x,z-tree.z),1.46)
+ if(!target){
+  const c=localCell(c=>clearSite(c)&&(!c.cleared||c.stack.length)&&![...groundGoods].some(g=>g.c===c),.87)
+  if(!c)return false
+  target={c,kind:'dig',ref:c.height}
+ }
+ const {c,kind,ref}=target
+ const source=kind==='food'||kind==='meat'?'collect':kind==='dirt'?'dig':kind
+ return startTask('collect',c,()=>{
+  if(hasLoad())return false
+  if(kind==='food'||kind==='meat'||kind==='harvest'){
+   const meat=kind==='meat'
+   if(!(meat?meatPiles:fruits).includes(ref))return false
+   const n=ref.userData.portions
+   for(let i=0;i<n;i++)if(!(meat?takeMeat(ref):eatFruit(ref)))return false
+   return leaveGoods(meat?'meat':'food',n,c)
+  }
+  if(kind==='chop'){
+   if(c.cleared||!trees.some(t=>t.x===c.x&&t.z===c.z))return false
+   editCell(c,true);editCell(c,false);dug++;ecologyLog.mined++
+   return leaveGoods('wood',3,c)
+  }
+  if(kind!=='dig')return c.node===ref&&lift(c)
+  if(c.height!==ref||!clearSite(c)||(c.cleared&&!c.stack.length))return false
+  editCell(c,false);dug++;ecologyLog.mined++
+  return leaveGoods('dirt',1,c)
+ },source)
+}
+function planGrip(a,site){
+ if(hasLoad())return false
+ if(pickupGround())return true
+ if(!a.hinge&&!a.fitGate&&a.variant%3===1){
   const c=localCell(c=>c.fence)
   if(c){const ref=c.fence;return startTask('dismantle',c,()=>c.fence===ref&&removeFence(c))}
  }
- if(site&&!hasLoad()&&portableTool(site.t))return startTask('carry',site.c,()=>site.c.station===site&&collectStation(site.c))
- const food=!intent&&fruits.find(f=>hypot(x-f.position.x,z-f.position.z)<1.15&&abs(y-f.position.y-.65)<1.65)
- if(food)return startTask('collect',columns.get(key(food.position.x,food.position.z)),()=>{
-  if(!eatFruit(food))return false
-  pack.food++;note('收集 · 果实');return true
- })
- if(!intent&&collectMeat())return true
- const c=localCell(c=>c.node&&!c.crop&&(!intent||c.node.kind===(intent==="dig"?"dirt":intent)))
- if(c){
-  const node=c.node
-  return startTask(node.kind==='dirt'?'dig':node.kind,c,()=>c.node===node&&lift(c))
- }
- const tree=(!intent||intent==="chop")&&localCell(c=>trees.some(t=>t.x===c.x&&t.z===c.z),1.46)
- if(tree)return startTask('chop',tree,()=>{
-  if(!trees.some(t=>t.x===tree.x&&t.z===tree.z)||tree.cleared)return false
-  editCell(tree,true);pack.wood=1;leaveGoods('wood',2,tree);pack.recent='wood';dug++;ecologyLog.mined++;note('采木 · 木头 +3');return true
- })
- if(intent&&intent!=="dig")return false
- const top=localCell(c=>clearSite(c)&&(!c.cleared||c.stack.length),.87)
- if(!top)return false
- const h=top.height
- return startTask('dig',top,()=>{
-  if(h!==top.height||!clearSite(top)||(top.cleared&&!top.stack.length))return false
-  editCell(top,false);pack.dirt++;pack.recent='dirt';dug++;ecologyLog.mined++;note('挖掘 · 泥土 +1');return true
- })
+ return !!site&&portableTool(site.t)&&startTask('carry',site.c,()=>site.c.station===site&&collectStation(site.c))
 }
 function work(a){
  if(age<pack.cool||!hp||hurt>0||court.locked||impact!==Infinity||pack.job)return false
@@ -206,6 +221,7 @@ function work(a){
   }
  }
  if(a.grip&&planGrip(a,site))return true
+ if(a.collect&&planCollection())return true
  if(a.drop){
   if(!pack.tool&&(!pack.fence||a.variant%2)&&(!solids.includes(heldKind())||a.variant%3))return dropHand()
   const c=localCell(solids.includes(heldKind())?blockSite:clearSite,1.12)
@@ -276,12 +292,8 @@ function directTask(k,a,site){
   return c&&startTask(k,c,()=>c.fence===ref&&removeFence(c))
  }
  case 'carry':return pickupGround()||site&&!hasLoad()&&portableTool(site.t)&&startTask(k,site.c,()=>site.c.station===site&&collectStation(site.c))
- case 'collect': case 'harvest': {
-  const f=fruits.find(f=>!!f.userData.farmed===(k==='harvest')&&hypot(x-f.position.x,z-f.position.z)<1.15&&abs(y-f.position.y-.65)<1.65)
-  if(!f)return k==='collect'&&collectMeat()
-  return startTask(k,columns.get(key(f.position.x,f.position.z)),()=>{if(!eatFruit(f))return false;pack.food++;return true})
- }
- case 'stone':case 'ore':case 'wood':case 'dig':case 'chop':return planGrip(a,null,k)
+ case 'collect':return planCollection()
+ case 'harvest':case 'stone':case 'ore':case 'wood':case 'dig':case 'chop':return false
  case 'install':case 'buildFence':case 'place':{
   if(k==='place'&&pack.tool?.whole)return bucketTransfer(true)
   if(k==='place'&&!pack.tool)return dropHand()

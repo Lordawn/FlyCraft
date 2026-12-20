@@ -125,10 +125,9 @@ D bool eat(Task& a,U f,U t){
  if(p>=0){
   eatFruit(s,a.cells[p]);
  }else{
-  p=nearby(a,b,90,1.2,t);
-  if(p>=0){a.cells[p].meat--;meat=true;}
-  else if(b.hand==Food){b.hand=0;s.handMeals++;}
-  else if(b.hand==Meat){b.hand=0;s.handMeals++;meat=true;}
+  // Loose food and meat require a completed CARRY before EAT.
+  if(b.hand==Food){b.hand=0;s.handMeals++;s.heldEaten[f]++;}
+  else if(b.hand==Meat){b.hand=0;s.handMeals++;s.heldEaten[f]++;meat=true;}
   else return false;
  }
  if(!meat&&rnd(s)<.65){if(emptyHand(b))b.hand=Seed;else a.cells[cell(b.x,b.z)].loose[Seed]++;s.seedDrops++;}
@@ -214,7 +213,7 @@ KERNEL(decode){
   for(U c=1;c<C;c++){
    a.flow[f*48+c].output+=b.count[c];
    b.trace[c]=.78*b.trace[c]+R(b.count[c])/b.width[c];
-   b.signal[c]=b.count[c]&&b.trace[c]>=((c<4||c==8)?.45:.15)?b.trace[c]:0.;
+   b.signal[c]=!reservedGather(c)&&b.count[c]&&b.trace[c]>=((c<4||c==8)?.45:.15)?b.trace[c]:0.;
    b.count[c]=0;
   }
   if(b.signal[DEFEND]&&!(b.signal[HIT]>b.signal[DEFEND]))b.signal[HIT]=0;

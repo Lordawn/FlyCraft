@@ -21,21 +21,28 @@ const terrainView=Array.from({length:4096},(_,k)=>{
 })
 for(const f of fruits)terrainView[coord(f.position.x,f.position.z)].fruit=f
 const nodeNames=['','stone','wood','dirt','ore'],toolNames={11:'pot',26:'kiln',27:'bucket',28:'chest'}
-const growing=new Set()
+const growing=new Set(),looseFruit=new Set()
 function forget(view,k){
  if(view[k]){retire(view[k]);view[k]=null}
 }
 function terrainChange(a,j,changed){
  const v=terrainView[a[j]],c=v.c,h=a[j+1],nat=a[j+2],tree=a[j+3],wet=!!a[j+4],node=a[j+5],fruitN=a[j+6],farm=a[j+7],meat=a[j+8],crop=a[j+9],irrigated=a[j+10],cleared=a[j+11],stack=a[j+12],fence=a[j+13],gate=a[j+14],station=a[j+15],lit=a[j+16],product=a[j+17],storedWater=a[j+18]
  const mask=a[j+19]
+
  if((v.mask||0)!==mask||v.loose&&v.loose.position.y!==h){
   forget(v,'loose');v.mask=mask
   if(mask){
-   v.loose=new T.Group();v.loose.position.set(c.x,h,c.z);scene.add(v.loose)
+   v.loose=new T.Group();v.loose.userData.surface={};v.loose.position.set(c.x,h,c.z);scene.add(v.loose)
    const colors=[0,0x82878c,0x98552b,0x835735,0xab7456,0xd48a54,0xfcb043,0xa03529,0x4295ea,0xe8d694,0xbc7b38]
    for(let i=1;i<=10;i++)if(mask&(1<<i))box(v.loose,(i%3-1)*.26,.12,(Math.floor(i/3)-1)*.22,.21,.22,.2,colors[i])
   }
  }
+ if(v.loose){
+  const meta=v.loose.userData
+  meta.portions=a[j+20]
+  meta.surface=Object.assign({},a[j+20]?{sugar:1,aroma:.48}:{},a[j+21]?{protein:1}:{})
+ }
+ if(a[j+20])looseFruit.add(v);else looseFruit.delete(v)
  const surface=h-(node||station?1:0)
  c.height=h;c.wet=wet;c.soil=nat>.3;c.waterTerrain=nat
  if(!tree&&v.tree){trees.splice(trees.indexOf(v.tree),1);v.tree=null;v.treeRemoved=true}
@@ -64,7 +71,7 @@ function terrainChange(a,j,changed){
   v.fruit.position.y=h;v.fruit.userData.portions=fruitN;v.fruit.userData.farmed=!!farm
  }else if(v.fruit){fruits.splice(fruits.indexOf(v.fruit),1);forget(v,'fruit')}
  if(meat){
-  if(!v.meat){dropMeat(c.x,c.z,'fly',0);v.meat=meatPiles.at(-1)}
+  if(!v.meat){depositMeat(c.x,c.z);v.meat=meatPiles.at(-1)}
   v.meat.userData.portions=meat;v.meat.position.y=h
  }else if(v.meat){meatPiles.splice(meatPiles.indexOf(v.meat),1);forget(v,'meat')}
  if(crop){
@@ -138,9 +145,9 @@ function encode(a){
  }
  eventsSeen+=np
  for(let j=0;j<np;j++,p+=6)impactWaves.push({u:a[p],v:a[p+1],power:a[p+2],h:a[p+3],t:a[p+4]*dt,solid:!!a[p+5]})
- if((a.length-p)%20)throw Error('Truncated sensory geometry')
+ if((a.length-p)%22)throw Error('Truncated sensory geometry')
  const changed=new Set()
- for(;p<a.length;p+=20){terrainChange(a,p,changed);if(job.cudaVision&&frameTick>1)refreshColumn(terrainView[a[p]].c)}
+ for(;p<a.length;p+=22){terrainChange(a,p,changed);if(job.cudaVision&&frameTick>1)refreshColumn(terrainView[a[p]].c)}
  for(const c of changed)rebuildFence(c)
  for(const v of growing){
   const done=sat(1-(v.due-frameTick)*(v.wet?3:1)/500)

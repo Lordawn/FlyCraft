@@ -187,6 +187,10 @@ function microClimate(u,h,v,day){
 // changes immediately; the transported field still carries older scent downwind.
 function fruitStrength(u,h,v){
  let level=0
+ for(const g of looseFruit){
+  const f=g.loose,p=f.position
+  level+=f.userData.portions*.48/(1+(p.x-u)**2+(p.y+.55-h)**2+(p.z-v)**2)
+ }
  for(const f of fruits){
   const p=f.position
   const d2=(p.x-u)**2+(p.y+.55-h)**2+(p.z-v)**2

@@ -101,8 +101,8 @@ D int nearby(Task& a,Body& b,U cmd,R radius,U t){
   bool ok=false;
   switch(cmd){
    case 0:ok=c.station.type;break;
-   case EAT:case COLLECT:case HARVEST:
-    if(c.fruit&&c.fruitID<order&&fabs(b.y-c.height-.65)<1.65&&(cmd==EAT||(cmd==HARVEST)==bool(c.farm))){answer=k;order=c.fruitID;}
+   case EAT:
+    if(c.fruit&&c.fruitID<order&&fabs(b.y-c.height-.65)<1.65){answer=k;order=c.fruitID;}
     continue;
    case CARRY:for(U n=1;n<=Post;n++)if(c.loose[n])ok=true;break;
    case WATER:ok=!c.natural&&!c.station.type&&!c.node&&!c.crop&&!c.fence&&!c.tree&&!c.fruit&&!c.meat;break;
@@ -111,7 +111,7 @@ D int nearby(Task& a,Body& b,U cmd,R radius,U t){
    case SOW:ok=k==cell(b.x,b.z)&&b.y-c.height<2.2&&available(a,k);break;
    case IRRIGATE:ok=c.crop&&!c.irrigated&&!c.wet&&fabs(b.y-c.height)<2.2;break;
    case DIG:ok=c.node==Soil&&!c.crop;break;
-   case 91:ok=clear(c)&&(!c.cleared||c.stack);break;
+   case 91:ok=clear(c)&&(!c.cleared||c.stack);for(U n=1;n<=Post;n++)if(c.loose[n])ok=false;break;
    case CHOP:ok=c.tree&&!c.cleared;break;
    case STONE:case WOOD:case ORE:ok=!c.crop&&c.node==(cmd==STONE?Rock:cmd==WOOD?Timber:Mineral);break;
    case INSTALL:ok=b.hand>=Rock&&b.hand<=Mineral?blockSite(c):clear(c);break;
@@ -123,7 +123,28 @@ D int nearby(Task& a,Body& b,U cmd,R radius,U t){
  }
  return answer;
 }
-D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false){
+// Source tags are physical job kinds, never independent action requests.
+D bool reservedGather(U cmd){return cmd==DIG||cmd==CHOP||cmd==WOOD||cmd==STONE||cmd==ORE||cmd==HARVEST;}
+D int gatherTarget(Task& a,Body& b,U &kind,U &item,U t){
+ int target=-1;R best=2.25;
+ for(int i=nearInt(b.x)-2;i<=nearInt(b.x)+2;i++)for(int j=nearInt(b.z)-2;j<=nearInt(b.z)+2;j++){
+  if(i< -32||i>31||j< -32||j>31)continue;
+  U k=cell(i,j);Cell& c=a.cells[k];R d=dist(i,j,b.x,b.z);
+  if(d>=best||fabs(b.y-c.height)>=2.5)continue;
+  bool nearFood=fabs(b.y-c.height-.65)<1.65;
+  if(c.fruit&&nearFood&&d<1.15*1.15){kind=c.farm?HARVEST:COLLECT;item=Food;}
+  else if(c.meat&&nearFood&&d<1.2*1.2){kind=COLLECT;item=Meat;}
+  else if(c.node&&!c.crop){item=c.node;kind=item==Soil?DIG:item==Timber?WOOD:item==Rock?STONE:ORE;}
+  else if(c.tree&&!c.cleared&&d<1.46*1.46){kind=CHOP;item=Timber;}
+  else continue;
+  target=int(k);best=d;
+ }
+ if(target<0){target=nearby(a,b,91,.87,t);if(target>=0){kind=DIG;item=Soil;}}
+ return target;
+}
+D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false,U *costKey=nullptr){
+ if(reservedGather(cmd))return false;
+ U kind=cmd;
  World& s=*a.world;int k=-1;U item=0,uid=0;
  switch(cmd){
   case KILN:case BUCKET:case CHEST:
@@ -132,16 +153,12 @@ D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false){
   case FENCE:if(!recipe(a,b,Timber,1))return false;break;
   case SOW:if(b.hand!=Seed)return false;k=nearby(a,b,cmd,1.,t);if(k<0)return false;break;
   case IRRIGATE:if(!waterInHand(b))return false;uid=b.tool.uid;k=nearby(a,b,cmd,1.5,t);if(k<0)return false;break;
-  case STONE:case ORE:case CHOP:case WOOD:case DIG:case DISMANTLE:
+  case DISMANTLE:
    if(!emptyHand(b))return false;
-   k=nearby(a,b,cmd,cmd==CHOP?1.46:1.5,t);
-   if(k<0&&cmd==DIG)k=nearby(a,b,91,.87,t);
-   if(k<0)return false;break;
-  case COLLECT:case HARVEST:
+   k=nearby(a,b,cmd,1.5,t);if(k<0)return false;break;
+  case COLLECT:
    if(!emptyHand(b))return false;
-   k=nearby(a,b,cmd,1.15,t);
-   if(k<0&&cmd==COLLECT){k=nearby(a,b,90,1.2,t);item=Meat;}
-   if(k<0)return false;break;
+   k=gatherTarget(a,b,kind,item,t);if(k<0)return false;break;
   case PLACE:case INSTALL:case BUILD:
    if(cmd==PLACE&&b.tool.type==BUCKET&&b.tool.whole){
     k=nearby(a,b,92,1.12,t);if(k<0)return false;
@@ -151,7 +168,7 @@ D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false){
    if(cmd==PLACE){
     if(!b.hand)return false;
     item=b.hand;k=cell(b.x,b.z);
-    if(item==Food&&a.cells[k].farm)return false;
+
     break;
    }
    if(cmd==INSTALL&&!b.tool.type){if(!b.hand||b.hand>Mineral)return false;item=b.hand;}
@@ -194,12 +211,13 @@ D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false){
    break;}
   default:return false;
  }
+ if(costKey)*costKey=kind;
  if(probeOnly)return true;
  Funnel& channel=a.flow[(&b-a.body)*48+cmd];
- R cost=s.costs[cmd*2+1];
+ R cost=s.costs[kind*2+1];
  if(b.energy+1e-8<cost){channel.denied++;s.denied++;b.cool=t+8;return false;}
- b.job=cmd;b.start=t;b.due=t+U(s.costs[2*cmd]*20+.5);b.paid=0.;b.jobAnchor=b.read[cmd];
- b.item=item;b.target=k+1;b.toolID=uid;b.version=k<0?0:(cmd==COLLECT||cmd==HARVEST?a.cells[k].fruitID:a.cells[k].rev);
+ b.gather=kind;b.job=cmd;b.start=t;b.due=t+U(s.costs[2*kind]*20+.5);b.paid=0.;b.jobAnchor=b.read[cmd];
+ b.item=item;b.target=k+1;b.toolID=uid;b.version=k<0?0:(cmd==COLLECT&&item==Food?a.cells[k].fruitID:a.cells[k].rev);
  channel.started++;s.started++;return true;
 }
 D bool finish(Task& a,Body& b,U t){
@@ -210,20 +228,32 @@ D bool finish(Task& a,Body& b,U t){
  Tool& v=movingWater||!b.target?b.tool:c.station;
  if(b.toolID&&b.toolID!=(cmd==IRRIGATE?b.tool.uid:v.uid))return false;
  if((cmd==COLLECT||cmd==HARVEST||cmd==DIG||cmd==STONE||cmd==ORE||cmd==WOOD||cmd==CHOP||cmd==DISMANTLE||cmd==UNLOAD||cmd==CARRY||cmd==WITHDRAW)&&!emptyHand(b))return false;
- if(cmd==COLLECT||cmd==HARVEST){
-  if(item==Meat){if(!c.meat)return false;c.meat--;b.hand=Meat;}
-  else{if(!c.fruit||b.version!=c.fruitID)return false;eatFruit(s,c);b.hand=Food;}
-  return true;
+ if(cmd==COLLECT){
+  const U source=b.gather;
+  if(item==Food){
+   if(!c.fruit||b.version!=c.fruitID||bool(c.farm)!=(source==HARVEST))return false;
+   c.loose[Food]+=c.fruit;if(!c.farm)s.wild--;
+   c.fruit=0;c.farm=0;c.fruitID=0;
+  }else if(c.rev!=b.version)return false;
+  else if(item==Meat){
+   if(!c.meat)return false;
+   c.loose[Meat]+=c.meat;c.meat=0;
+  }else if(source==CHOP){
+   if(!c.tree||c.cleared)return false;
+   c.tree=0;c.cleared=1;c.stack=1;c.loose[Timber]+=3;
+  }else{
+   if(c.node==item&&item&&!c.crop)c.node=0;
+   else if(source==DIG&&clear(c)&&(!c.cleared||c.stack)){if(c.stack)c.stack--;c.cleared=1;}
+   else return false;
+   c.height--;c.loose[item]++;
+   if(source==DIG&&!c.stack)c.vacant=1;
+   settleWater(a,k,t);
+  }
+  c.rev++;s.gathered[source]++;return true;
  }
  if(b.target&&c.rev!=b.version)return false;
  switch(cmd){
-  case COLLECT:case HARVEST:return false;
-  case DIG:case STONE:case ORE:case WOOD:
-   if(c.node&&!c.crop){b.hand=c.node;c.node=0;}
-   else if(cmd==DIG&&clear(c)&&(!c.cleared||c.stack)){b.hand=Soil;if(c.stack)c.stack--;c.cleared=1;}
-   else return false;
-   c.height--;c.rev++;if(cmd==DIG&&!c.stack)c.vacant=1;settleWater(a,k,t);break;
-  case CHOP:if(!c.tree||c.cleared)return false;c.tree=0;c.cleared=1;c.stack=2;c.height++;b.hand=Timber;c.loose[Timber]+=2;c.rev++;break;
+  case DIG:case STONE:case ORE:case WOOD:case CHOP:case HARVEST:return false;
   case PLACE:
    if(movingWater){
     if(!v.whole||v.items[Water]!=4||nearby(a,b,92,1.12,t)!=int(k))return false;
@@ -231,10 +261,7 @@ D bool finish(Task& a,Body& b,U t){
    }
    if(!item&&b.tool.type){if(!clear(c))return false;c.station=b.tool;b.tool=Tool{};c.height++;c.rev++;break;}
    if(!item||b.hand!=item)return false;
-   if(a.scene==9)c.loose[item]++;
-   else if(item==Food){if(c.farm)return false;if(!c.fruit){c.fruitID=++s.foodID;s.wild++;}c.fruit++;}
-   else if(item==Meat)c.meat++;
-   else c.loose[item]++;
+   c.loose[item]++;
    b.hand=0;break;
   case SOW:
    if(!available(a,k)||b.hand!=Seed)return false;
@@ -291,7 +318,7 @@ D bool finish(Task& a,Body& b,U t){
 D bool work(Task& a,U f,U t){
  Body& b=a.body[f];World& s=*a.world;
  if(!b.job)return false;
- R cost=s.costs[2*b.job+1];
+ R cost=s.costs[2*(b.job==COLLECT?b.gather:b.job)+1];
  if(b.dead||t<b.hurt||b.energy+1e-8<cost-b.paid){
   Funnel& u=a.flow[f*48+b.job];u.interrupted++;if(t<b.hurt)u.injury++;else u.exhausted++;
   b.job=0;b.cool=t+5;s.interrupted++;return false;
@@ -301,10 +328,11 @@ D bool work(Task& a,U f,U t){
  b.speed=b.vy=0;b.secretion=b.openTicks=0;
  if(t>=b.due){
   if(finish(a,b,t)){
-   U j=b.job;
+   U j=b.job==COLLECT?b.gather:b.job;
    if(b.target&&(j==DIG||j==STONE||j==ORE||j==WOOD||j==CHOP||j==PLACE||j==BUILD||j==DISMANTLE||j==INSTALL||j==GATE||j==OPEN||j==CLOSE)){
     U k=b.target-1;soundPulse(a,X(k),Z(k),.65,a.cells[k].height,t);
    }
+   if(b.job==CARRY&&(b.hand==Food||b.hand==Meat))a.world->pickedFood[f]++;
    emit(a,f,b.job,b.jobAnchor,b.start);
   }else {s.invalid++;a.flow[f*48+b.job].invalid++;}
   b.job=0;b.cool=t+5;

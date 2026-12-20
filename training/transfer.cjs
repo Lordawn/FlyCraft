@@ -37,4 +37,17 @@ function transferCourse(h,round){
  }
  return {scene,level,transfer}
 }
-module.exports={transferCourse}
+function foodCourse(h,round){
+ const step=round-301,cycle=Math.floor(step/5),phase=step%5
+ // Retain a natural transfer, a rotating skill and a free round in every cycle.
+ const old=transferCourse(h,201+cycle*5+(phase===2?0:phase))
+ if(phase!==0&&phase!==1)return old
+ const practice=h.filter(x=>x.scene===11).slice(-4)
+ const avg=k=>practice.reduce((n,x)=>n+x.stats[k].filter(Boolean).length,0)/Math.max(1,practice.length)
+ const picked=avg('pickedFood'),fed=avg('heldEaten')
+ let rank=practice.at(-1)?.transfer?.rank??1
+ if(!phase&&practice.length===4)rank=Math.min(4,Math.max(1,rank+(fed>=3&&picked>=6?1:fed<1||picked<3?-1:0)))
+ const level=phase?Math.min(4,rank+1+(cycle%4===3?1:0)):rank
+ return {scene:11,level,transfer:{...old.transfer,rank,picked,fed,radius:level-1,predators:4*(level-1)}}
+}
+module.exports={transferCourse,foodCourse}

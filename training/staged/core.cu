@@ -70,6 +70,13 @@ KERNEL(init){
   for(U c=0;c<C;c++)a.field->widths[i][c]=a.body[i].width[c];
  }
 }
+// Individual completions in this round, including revivals.
+D R personalScale(Task& a,U f,U kind){
+ if(kind==DEATH)return 1.;
+ U n=a.flow[f*48+kind].completed;
+ R span=kind==MATING_STEP?120.:12.;
+ return n<=1?1.:fmax(.5,sqrt(span/(span+R(n-1))));
+}
 D void emit(Task& a,U f,U kind,U anchor,U end,int cache=0,R factor=1.){
  World& s=*a.world;Body& b=a.body[f];if(a.scene==9&&kind!=CARRY&&kind!=PLACE){s.failed=991;return;}s.count[kind]++;a.flow[f*48+kind].completed++;
  if(kind==HIT&&a.paired){s.blockedHits++;return;}
@@ -79,7 +86,7 @@ D void emit(Task& a,U f,U kind,U anchor,U end,int cache=0,R factor=1.){
  R gain=kind==DEATH?-.012:.006*(kind==CONTACT?.25:1.)*(b.last[key]?fmin(1.,.2+(now-b.last[key])/100.):1.);
  if(kind==MATING_STEP)gain=.00010616374775453668;
  b.last[key]=now;
- b.ev[b.nev++]={int(anchor),int(end*5),cache,kind,gain*factor};
+ b.ev[b.nev++]={int(anchor),int(end*5),cache,kind,gain*factor*personalScale(a,f,kind)};
 }
 D void fuel(Task& a,U f,R amount){
  Body& b=a.body[f];
@@ -87,7 +94,7 @@ D void fuel(Task& a,U f,R amount){
  else b.hunger=fmin(100.,fmax(0.,b.hunger+amount/((a.field?b.pedigree.sex:((a.females>>f)&1u))?1.6:1.)));
 }
 D void drop(Task& a,R x,R z,U kind){
- if(rnd(*a.world)<(kind==Rabbit?.4:kind==Fly?.1:.05)){a.world->drops[kind]++;a.cells[cell(x,z)].meat++;}
+ if(rnd(*a.world)<(kind==Rabbit?.4:kind==Fly?.1:.05)){a.world->drops[kind]++;a.cells[cell(x,z)].loose[Meat]++;}
 }
 D void die(Task& a,U f,U why){
  Body& b=a.body[f];World& s=*a.world;

@@ -10,7 +10,7 @@ function coverage(flies){
  return {eat:n(['eat']),defend:n(['defend']),hit:n(['hit']),combat:n(['defend','hit']),mating:n(['mating']),sow:n(['sow']),harvest:n(['harvest'])}
 }
 function preflight(parent,route,base=100){
- assert([100,200].includes(base));const parentName=route+'-trio-0'+base/100
+ assert([100,200,300].includes(base));const parentName=route+'-trio-0'+base/100
  const src=path.join(parent,parentName),b=load(src,'batch'),d=path.join(src,'A')
  assert.equal(b.state,'finished');assert.equal(b.completed,base);assert.equal(b.name,parentName)
  const m=load(d,'state'),initial=load(d,'initial'),prior=load(d,'round-'+base)
@@ -36,7 +36,7 @@ function inherit(batch,dir,source){
   if(i<earlier.length)return earlier[i]
   const r=load(d,'round-'+(i+1))
   assert.equal(r.round,i+1)
-  return {round:r.round,scene:r.scene,level:r.level,stats:{actions:r.stats.actions,meals:r.stats.meals,mealRewards:r.stats.mealRewards,matings:r.stats.matings,hatched:r.stats.hatched,laid:r.stats.laid,deaths:r.stats.deaths,revived:r.stats.revived},coverage:coverage(load(d,'funnel-'+r.round))}
+  return {round:r.round,scene:r.scene,level:r.level,stats:{gathered:r.stats.gathered,actions:r.stats.actions,meals:r.stats.meals,mealRewards:r.stats.mealRewards,matings:r.stats.matings,hatched:r.stats.hatched,laid:r.stats.laid,deaths:r.stats.deaths,revived:r.stats.revived},coverage:coverage(load(d,'funnel-'+r.round))}
  })
  previous.at(-1).hashes=prior.hashes
  json(path.join(dest,'context.json'),previous)
@@ -87,14 +87,21 @@ function explore(h,round){
  return {scene,level,transfer:{eat,combat,bats,freeRounds:free.map(x=>x.round)}}
 }
 function nextCourse(route,base=100){
- assert([100,200].includes(base));const end=base+100
+ assert([100,200,300].includes(base));const end=base+100
  const original=course(route)
- const plan={...original.plan,base,rounds:end,version:base===200?'continuation-03':version,route,adaptiveGain:false}
- if(base===200&&route==='explore'){plan.names=[...plan.names,'pickup','transfer'];plan.titles=[...plan.titles,'拾放','自然过渡']}
+ const plan={...original.plan,base,rounds:end,version:base===300?'continuation-04':base===200?'continuation-03':version,route,adaptiveGain:true}
+ if(base>=200&&route==='explore'){plan.names=[...plan.names,'pickup','transfer'];plan.titles=[...plan.titles,'拾放','自然过渡']}
+ if(base===300){
+  plan.gain={scope:'individual-action-round',span:12,matingStepSpan:120,floor:.5,death:1}
+  if(route==='explore'){
+   plan.names.push('looseFood');plan.titles.push('落地食物拾取与进食')
+   plan.levels=[...plan.levels,1,4,4]
+  }
+ }
  function pick([h],round){
   assert.equal(h.length,round-1);assert(round>base&&round<=end)
   const step=round-base
-  const pick=route==='explore'?(base===200?require('./transfer.cjs').transferCourse(h,round):explore(h,round)):original.pick([h.slice(base)],step)[0]
+  const pick=route==='explore'?(base===300?require('./transfer.cjs').foodCourse(h,round):base===200?require('./transfer.cjs').transferCourse(h,round):explore(h,round)):original.pick([h.slice(base)],step)[0]
   const {scene,level,transfer}=pick
   const prev=h.filter(x=>x.scene===scene)
   let difficulty=level

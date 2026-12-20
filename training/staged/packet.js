@@ -15,7 +15,7 @@ function packBins(bins,buffer,origin,dynamic){
  return at
 }
 const fixedBins=job.cudaVision?new Float64Array(1200000):null
-const dynamicPacket=job.cudaVision?new Float64Array(1000000):null
+const dynamicPacket=job.cudaVision?new Float64Array(1000001).subarray(1):null
 const fixedTable=fixedBins?.subarray(0,fixedBins&&packBins(staticBins,fixedBins,0,false))
 const rayAngles=Array.from({length:64},(_,k)=>{
  const side=k>>5,j=k%32,col=j%16

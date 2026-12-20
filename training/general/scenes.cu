@@ -1,7 +1,7 @@
 D void provision(Task& a,U f,bool first){
  World& s=*a.world;Body& b=a.body[f];
  U j=a.scene,l=a.level,v=(f+a.variant)%8;
- if(j==10||(j==8&&l==5)||!j||(j==1&&l==4)||(j==2&&l==5)||(j==5&&l==5))return;
+ if(j==11||j==10||(j==8&&l==5)||!j||(j==1&&l==4)||(j==2&&l==5)||(j==5&&l==5))return;
  U pos=88+4096*6+300+4*f;
  if(!first&&!(j==5&&l==4)){
   b.x=a.input[pos];b.z=a.input[pos+1];b.y=a.cells[cell(b.x,b.z)].height+.64;
@@ -81,6 +81,23 @@ KERNEL(setup){
  World& s=*a.world;
  // Transfer curriculum: real terrain and normal day/night. Only initial resources
  // and predator density change. No provisioning on revival, no scripted action.
+ if(a.scene==11){
+  U l=a.level;
+  if(l<1||l>4||a.field||a.paired){s.failed=606;return;}
+  for(U i=34+4*(l-1);i<50;i++)s.mobs[i].hp=0;
+  for(U f=0;f<a.qty;f++){
+   Body& b=a.body[f];
+   U start=mix(a.seed^f)%4;
+   for(U j=0;j<4;j++){
+    U side=(start+j)%4;
+    int r=int(l)-1,x=nearInt(b.x)+(side==0?r:side==1?-r:0),z=nearInt(b.z)+(side==2?r:side==3?-r:0);
+    if(x< -31||x>31||z< -31||z>31)continue;
+    Cell& c=a.cells[cell(x,z)];
+    if(!clear(c)||c.loose[Food])continue;
+    c.loose[Food]=1;break;
+   }
+  }
+ }
  if(a.scene==10){
   U l=a.level;
   if(l<1||l>4||a.field||a.paired){s.failed=605;return;}

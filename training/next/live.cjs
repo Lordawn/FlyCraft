@@ -12,6 +12,12 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),{onc
 let link,waiting
 async function native(data,cfg,w,job,progress){
  const z=await execute(data,cfg,w,{...job,keepHistory:true,resident:job.frozen?null:link},progress)
+ z.stats.rules='collect-drop-pickup-v1'
+ for(const k of ['dig','ore','stone','wood','chop','harvest']){
+  assert.equal(z.stats.actions[k],0)
+  if(z.totals)assert.equal(z.totals[k].credit+z.totals[k].started+z.totals[k].intent,0)
+ }
+ assert.equal(z.stats.handMeals>=z.stats.meatMeals,true)
  z.stats.fullSenses.version=engine==='staged'?'staged-1':'general-1'
  return z
 }
@@ -25,7 +31,7 @@ async function worker(){
  const data=await prepare(cfg),initial=shaSet(data.g.initial),maps=data.manifest.maps.map(m=>m.sha256)
  const state=path.join(d,'state.json')
  assert.ok(fs.existsSync(state),'Continuation requires a complete prior bank')
- let current,weights
+ let current,weights,committed
  {
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(d,'maps/manifest.json'))),data.manifest)
   const m=JSON.parse(fs.readFileSync(state))
@@ -34,7 +40,7 @@ async function worker(){
   weights=loadBank(d,m,cfg.count,data.e);current=m.round
   assert.deepEqual(m.initial,initial);assert.deepEqual(m.maps,maps);assert.equal(m.version,version)
   const prior=JSON.parse(fs.readFileSync(path.join(d,'round-'+current+'.json')))
-  assert.deepEqual(shaSet(weights),prior.hashes);assert.equal(hash(Buffer.from(JSON.stringify(data.structure))),prior.structureHash)
+  assert.deepEqual(shaSet(weights),prior.hashes);committed=prior.hashes;assert.equal(hash(Buffer.from(JSON.stringify(data.structure))),prior.structureHash)
  }
  progress('ready',{round:current});process.send({ready:current})
  process.on('message',async job=>{
@@ -53,17 +59,20 @@ async function worker(){
    const r=job.round
    if(r>current){
     assert.equal(r,current+1);progress('training',job,{progress:0})
-    const start=performance.now(),prior=shaSet(weights)
+    const start=performance.now(),prior=committed
     const z=await native(data,cfg,weights,job,p=>progress('training',job,p))
     const saveStart=performance.now()
     progress('saving',job)
     weights=z.weights
     const m=await require("../weight-bank.cjs").saveParallel(d,r,weights),hashes=m.slots.map(x=>x.sha256)
+    // Both the resident download and independent bank writer hash every byte.
+    assert.deepEqual(hashes,link.hashes)
+    committed=hashes
     const structureHash=hash(Buffer.from(JSON.stringify(data.structure)))
     const structureStats=data.structure.flies.reduce((v,f)=>({total:v.total+f.edges.length,grown:v.grown+f.stats.grown,pruned:v.pruned+f.stats.pruned}),{total:0,grown:0,pruned:0})
     const grip={picked:z.individual.filter(f=>f.carry.completed>0).length,cycles:z.individual.filter(f=>f.place.completed>0).length,held:z.stats.actions.carry-z.stats.actions.place}
     put('funnel-'+r,z.individual)
-    put('round-'+r,{...job,coverage:continuation.coverage(z.individual),prior,hashes,structureHash,structureStats,grip,profile:{...z.profile,saveMs:performance.now()-saveStart},waterInfo:z.waterInfo,stats:z.stats,funnel:z.totals,inputHash:z.inputHash,wallMs:performance.now()-start})
+    put('round-'+r,{...job,rules:z.stats.rules,coverage:continuation.coverage(z.individual),prior,hashes,structureHash,structureStats,grip,profile:{...z.profile,saveMs:performance.now()-saveStart},waterInfo:z.waterInfo,stats:z.stats,funnel:z.totals,inputHash:z.inputHash,wallMs:performance.now()-start})
     put('state',{...m,structure:data.structure,initial,round:r,maps,version});current=r
    }
    assert.equal(current,r)

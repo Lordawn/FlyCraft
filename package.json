@@ -1,6 +1,6 @@
 {
   "name": "flycraft",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "description": "FlyMind · FlyCraft voxel ecology and connectome experiments",
@@ -15,9 +15,10 @@
     "single": "node cuda/server.cjs",
     "test:control": "node tests/control.cjs",
     "test:cuda": "node tests/test.cjs && node tests/evo-test.cjs",
-    "test": "node --test tests/curriculum.test.cjs tests/continuation.test.cjs tests/genetics.test.cjs tests/ecology.test.cjs tests/labor.test.cjs tests/pulse.test.cjs tests/trio.test.cjs tests/trio-panel.test.cjs tests/wiring.test.cjs tests/structural-plasticity.test.cjs tests/behavior-distribution.test.cjs",
+    "test": "node --test tests/collection.test.cjs tests/trio04.test.cjs tests/curriculum.test.cjs tests/continuation.test.cjs tests/genetics.test.cjs tests/ecology.test.cjs tests/labor.test.cjs tests/pulse.test.cjs tests/trio.test.cjs tests/trio-panel.test.cjs tests/wiring.test.cjs tests/structural-plasticity.test.cjs tests/behavior-distribution.test.cjs",
     "train": "node scripts/trio.cjs",
     "train:2": "node scripts/trio.cjs --batch=2",
+    "train:4": "node scripts/trio.cjs --batch=4",
     "train:3": "node scripts/trio.cjs --batch=3"
   }
 }

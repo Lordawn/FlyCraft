@@ -34,7 +34,7 @@ function validate(s,q){
 function summarize(rows){
  const all=rows.flatMap(x=>x.stats.lives),founders=all.filter(p=>!p[1])
  const lifespan=founders.map(p=>p[8]/20).sort((a,b)=>a-b)
- const count=k=>rows.reduce((n,r)=>n+(r.stats[k]??r.stats.actions[k]??0),0)
+ const count=k=>rows.reduce((n,r)=>n+(r.stats[k]??(k==='harvest'?r.stats.gathered?.harvest:null)??r.stats.actions[k]??0),0)
  const curve=Array.from({length:61},(_,i)=>all.filter(p=>p[7]<=i*600&&(!p[8]||p[8]>i*600)).length)
  return {founders:founders.length,medianSec:(lifespan[Math.floor((lifespan.length-1)/2)]+lifespan[Math.floor(lifespan.length/2)])/2,
   alive60:curve[2],alive300:curve[10],alive900:curve[30],end:curve[60],curve,

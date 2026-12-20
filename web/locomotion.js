@@ -4,11 +4,11 @@ function decode([left,right,wing,claw,mouth,dig,release,lift]){
   lay:release>.36||dig>.22||lift>.65,
   yaw:clamp((right*.83-left)*2.7,-3,3),thrust:min(3.5,wing*10),
   lift:min(1,lift),strike:claw>.55||(wing>.48&&left+right>1.35&&lift>.65),
-  grip:dig>.45||(wing>.46&&lift>.7),drop:release>.46&&wing<.33,
+  collect:dig>.45,grip:wing>.46&&lift>.7,drop:release>.46&&wing<.33,
   build:release>.54&&left+right>.75,use:release>.35||dig>.35,store:right>left,
   fitGate:release>.54&&left>.55,
   hinge:release>.42&&left>right+.15?1:release>.42&&right>left+.15?-1:0,
-  variant:Math.floor(13*left+11*right+7*wing+5*release),bite:mouth>.45,scoop:dig>.45,plant:release>.65}
+  variant:Math.floor(13*left+11*right+7*wing+5*release),bite:mouth>.45,plant:release>.65}
 }
 let velocity=0,vertical=0,action=null
 let court={secretion:0,openTicks:0,locked:false,gravid:false}
@@ -59,15 +59,9 @@ function applyNeural(output){
    eatFruit(food);ate=true
    rest=1.7;meals++;eatFuel(40);digest(food.userData.surface)
    dropSeed()
-   if(a.scoop&&!hasLoad()){
-    const tile=columns.get(key(food.position.x,food.position.z))
-    if(!fruits.includes(food)&&tile?.soil&&!tile.node&&!tile.station)
-     startTask('dig',tile,()=>clearSite(tile)&&harvest(food))
-   }
+
   }else{
-   const meat=nearbyMeat()
-   if(meat&&takeMeat(meat))ate=consumeMeat()
-   else if(!a.direct||pack.food||pack.meat)ate=consumeStock()
+   if(!a.direct||pack.food||pack.meat)ate=consumeStock()
   }
  }
  if(ate)restore(laborRules.mealRecovery)

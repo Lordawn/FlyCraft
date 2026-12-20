@@ -6,7 +6,7 @@ function originalInput(count,job){
  const paired=j===5&&l<=2
  const x=initialize(count,seed,paired||j===5&&l===3,job.females)
  const start=88+6*4096+300
- if(j===10||!j||j===1&&l===4||j===2&&l===5||j===5&&(l<=3||l===5))return x
+ if(j===11||j===10||!j||j===1&&l===4||j===2&&l===5||j===5&&(l<=3||l===5))return x
  let z=(seed^0x764da935)>>>0
  const rand=()=>((z=(Math.imul(z,1664525)+1013904223)>>>0)/4294967296)
  if(j===5&&l===4){

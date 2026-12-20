@@ -22,7 +22,7 @@ struct Body{
  R x,z,y,angle,speed,vy,energy,hp,hunger,hydration,gut,pain,previous,vocal[20],ax,az,ay,aa;
  R trace[C],slow[26],prev[26],signal[C];
  U width[C],count[C],read[C],last[48],hand,generation,life,dead,foe,lastDamage,hurt,impact,hitAnchor,swing,cool,rest,defend,defendAnchor,defendTime;
- U job,due,start,target,version,item,toolID,jobAnchor;
+ U gather,job,due,start,target,version,item,toolID,jobAnchor;
  R paid;
  Tool tool;
  U secretion,openTicks,openStart,openAnchor,locked,partner,steps,laid,bank;
@@ -37,7 +37,7 @@ struct World{
  U injected,tick,z,work,spikes,events,randomID,serial,failed,night,wild,foodID;
  unsigned long long updates,up,down,fired;
  R credit,healed,fuel,rations,labor,combat,flight;
- U count[48],death[6],kills[6],drops[6],meals,meatMeals,seedDrops,farm,ripe,wet,grass,raids,retorts;
+ U pickedFood[32],heldEaten[32],gathered[43],count[48],death[6],kills[6],drops[6],meals,meatMeals,seedDrops,farm,ripe,wet,grass,raids,retorts;
  U handMeals,hungryReady,hungryIntent,emptyEat,foodWait,foodResponses,mealRewards;
  U started,interrupted,invalid,denied,blockedHits,contacts,matings,laid,hatched,lost,eggStarved,revived,copper,pots,signals,anchors,positives,negatives;
  U flood[4096],crops[4096],nc,fixtures[4096],nf;

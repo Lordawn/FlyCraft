@@ -41,7 +41,7 @@ const load=new Function('THREE','FLYCRAFT_HEADLESS','document','addEventListener
    return operateGate(action)
   },
   bodies:()=>colony,
-  environment:{leaveGoods,nearGoods,pickupGround,dropHand,heldKind,fieldTrace,operateGate,fitGate,decode,position(u,v,bearing){x=u;z=v;angle=bearing;y=ground(u,v)+1.2},cells:columns,animals,fruits,foodLedger,advanceFood,eatFruit,fruit,makeFence,placeFence,removeFence,fenceBetween,forage,grow,sow,available,clearSite,
+  environment:{deposit,depositMeat,trees,leaveGoods,nearGoods,pickupGround,dropHand,heldKind,fieldTrace,operateGate,fitGate,decode,position(u,v,bearing){x=u;z=v;angle=bearing;y=ground(u,v)+1.2},cells:columns,animals,fruits,foodLedger,advanceFood,eatFruit,fruit,makeFence,placeFence,removeFence,fenceBetween,forage,grow,sow,available,clearSite,
     kit:()=>pack,seed(n){seeds=n},time(t){age=t},getFenceCount:()=>fences.size},
 
  }

@@ -6,7 +6,7 @@ const {atomic}=require('../training/format.cjs')
 const root=path.resolve(__dirname,'../runs/training'),out=path.join(root,'behaviors')
 
 const keys=['general','staged','explore']
-const events={pregnancies:'受孕次数',contacts:'接触配对',born:'孵化次数',paidMeals:'可奖励进食',heldMeals:'手持进食',starve:'饿死',bat:'蝙蝠击杀',rabbit:'兔子击杀',fly:'同类击杀',positive:'正向强化',negative:'负向强化'}
+const events={gatherTotal:'全部采集',gatherCrop:'采集·农作物',gatherSoil:'采集·泥土',gatherWood:'采集·木块',gatherTree:'采集·树木',gatherStone:'采集·石头',gatherOre:'采集·矿石',gatherFood:'采集·野果及肉',pregnancies:'受孕次数',contacts:'接触配对',born:'孵化次数',paidMeals:'可奖励进食',heldMeals:'手持进食',starve:'饿死',bat:'蝙蝠击杀',rabbit:'兔子击杀',fly:'同类击杀',positive:'正向强化',negative:'负向强化'}
 const metricNames={...labels,covered:'执行覆盖个体数'}
 const read=f=>JSON.parse(fs.readFileSync(f+'.json','utf8'))
 function source(k,id){
@@ -30,6 +30,10 @@ function source(k,id){
    }
    const v=values.executions
    Object.assign(v,{pregnancies:s.matings,contacts:s.contacts,born:s.hatched,paidMeals:s.mealRewards,heldMeals:s.handMeals,starve:s.deaths[1],bat:s.deaths[2],rabbit:s.deaths[3],fly:s.deaths[4],positive:s.positives,negative:s.negatives})
+   const src=s.gathered||v
+   const total=src.dig+src.stone+src.ore+src.wood+src.chop+src.collect+src.harvest
+   if(s.gathered)assert.equal(total,v.collect)
+   Object.assign(v,{gatherTotal:total,gatherCrop:src.harvest,gatherSoil:src.dig,gatherWood:src.wood,gatherTree:src.chop,gatherStone:src.stone,gatherOre:src.ore,gatherFood:src.collect})
    assert.equal(v.eat,s.meals);assert.equal(v.mating,2*v.pregnancies);assert.equal(v.death,s.revived)
    assert(Object.values(v).every(x=>Number.isSafeInteger(x)&&x>=0))
    points.push({n,scene:batch.plan.titles[a.scene],level:a.level,speed:240000/a.wallMs,values})

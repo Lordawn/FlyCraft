@@ -3,11 +3,11 @@ const fs=require('fs'),child=require('child_process'),os=require('os'),net=requi
 const {routes}=require('../training/trio.cjs'),{group,collect,names,labels}=require('./behavior-distribution.cjs'),{atomic,json}=require('../training/format.cjs')
 process.chdir(require('path').resolve(__dirname,'..'))
 const args=process.argv.slice(2)
-if(args.length>1||args.length&&!/^--batch=[123]$/.test(args[0]))throw Error('Use --batch=1, --batch=2 or --batch=3')
+if(args.length>1||args.length&&!/^--batch=[1234]$/.test(args[0]))throw Error('Use --batch=1, --batch=2, --batch=3 or --batch=4')
 const batch=Number(args[0]?.at(-1)||1),id='0'+batch,base=(batch-1)*100,end=base+100
 const trends={}, {reader}=require('./round-trends.cjs')
 function controller(k,resume){
- const entry=base?['training/next/start.cjs',k,...batch===3?['--third']:[]]:
+ const entry=base?['training/next/start.cjs',k,...batch===4?['--fourth']:batch===3?['--third']:[]]:
   ['training/'+(k==='staged'?'staged':'general')+'/start.cjs',...k==='explore'?['--explore']:[]]
  return resume?[...entry,'--resume']:entry
 }
@@ -42,6 +42,7 @@ function world(k,i){
  try{(trends[k]??=reader(k,batch))()}catch(e){console.error(e.message);delete trends[k]}
  x.data=[0,10,1].map(n=>collect(r,n).metrics)
  x.ids=r.ids
+ if(last)x.food={picked:last.stats.pickedFood,held:last.stats.heldEaten}
  x.field=['baseline','after'].map(side=>{const v=read(a+'field-'+end+'-'+side);return v&&require('../training/general/field.cjs').summarize([v])})
  return x
 }

@@ -16,6 +16,11 @@ KERNEL(tests){
  if(threadIdx.x)return;
  World& s=*a.world;
  Body& m=a.body[0];Body& b=a.body[1];
+ a.flow[CARRY].completed=13;a.flow[48+CARRY].completed=1;
+ CHECK(fabs(personalScale(a,0,CARRY)-sqrt(.5))<1e-12&&personalScale(a,1,CARRY)==1.,701)
+ a.flow[48+CARRY].completed=400;
+ CHECK(fabs(personalScale(a,0,CARRY)-sqrt(.5))<1e-12&&personalScale(a,1,CARRY)==.5&&personalScale(a,1,PLACE)==1.,702)
+ a.flow[CARRY].completed=a.flow[48+CARRY].completed=0;
  for(U i=2;i<a.qty;i++)a.body[i].dead=1;
  for(U i=0;i<50;i++)s.mobs[i].hp=0;
  for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){Cell& c=a.cells[cell(x,z)];c=Cell{};c.height=c.natural=1.;}
@@ -143,11 +148,43 @@ KERNEL(tests){
  m.hand=Soil;
  CHECK(plan(a,m,INSTALL,1115)&&finish(a,m,1135)&&hole.natural>0&&hole.node==Soil&&!m.hand,174)
  settleWater(a,mid,1135);CHECK(hole.natural>0,175)
- CHECK(plan(a,m,DIG,1136)&&finish(a,m,1151)&&!hole.natural&&!hole.node,176)
+ CHECK(plan(a,m,COLLECT,1136)&&finish(a,m,1151)&&!hole.natural&&!hole.node&&!m.hand&&hole.loose[Soil]==1,176)
  m.hand=0;m.tool.type=BUCKET;m.tool.uid=998;
  CHECK(plan(a,m,WATER,1152)&&finish(a,m,1163)&&!hole.natural&&m.tool.whole,177)
  CHECK(cardinal(63,0)<0&&cardinal(64,1)<0&&cardinal(0,3)<0,178)
  m.hp=1;m.hunger=100;m.life=0;m.job=0;
  for(U t=1000;t<1004;t++)vital(a,0,t);
  CHECK(m.dead==Starve&&s.death[Starve]==1,144)
+ for(int i=-3;i<=3;i++)for(int j=-3;j<=3;j++){Cell& p=a.cells[cell(i,j)];p=Cell{};p.natural=p.height=1.;}
+ m=Body{};m.hp=m.energy=100;m.y=1.64;
+ for(U kind=1;kind<=4;kind++){
+  hole=Cell{};hole.natural=1;hole.height=2;hole.node=kind;m.hand=0;
+  CHECK(plan(a,m,COLLECT,1300)&&m.job==COLLECT&&finish(a,m,1400)&&!m.hand&&!hole.node&&hole.loose[kind]==1,601)
+  CHECK(plan(a,m,CARRY,1410)&&finish(a,m,1420)&&m.hand==kind&&!hole.loose[kind],602)
+ }
+ m.hand=0;hole=Cell{};hole.height=hole.natural=1;hole.fruit=5;hole.fruitID=500;hole.farm=1;
+ CHECK(!plan(a,m,HARVEST,1500)&&!plan(a,m,ORE,1500)&&!plan(a,m,CHOP,1500)&&!plan(a,m,WOOD,1500)&&!plan(a,m,STONE,1500)&&!plan(a,m,DIG,1500),603)
+ CHECK(plan(a,m,COLLECT,1500)&&m.gather==HARVEST&&!hole.loose[Food]&&finish(a,m,1510)&&!hole.fruit&&!m.hand&&hole.loose[Food]==5,604)
+ CHECK(!finish(a,m,1510)&&plan(a,m,CARRY,1520)&&finish(a,m,1530)&&m.hand==Food&&hole.loose[Food]==4,606)
+ m.hand=0;hole=Cell{};hole.height=hole.natural=1;hole.tree=3;
+ CHECK(plan(a,m,COLLECT,1540)&&m.due==1588&&finish(a,m,1588)&&!m.hand&&!hole.tree&&hole.loose[Timber]==3,607)
+ hole=Cell{};hole.height=hole.natural=1;hole.meat=1;
+ CHECK(plan(a,m,COLLECT,1600)&&finish(a,m,1607)&&!hole.meat&&!m.hand&&hole.loose[Meat]==1,608)
+ hole=Cell{};hole.height=hole.natural=1;hole.fruit=1;hole.fruitID=501;s.wild=1;
+ CHECK(plan(a,m,COLLECT,1620)&&finish(a,m,1627)&&!hole.fruit&&!m.hand&&hole.loose[Food]==1&&!s.wild,609)
+ m.job=0;m.rest=0;m.nev=0;m.hunger=96;m.signal[EAT]=1;
+ U mealsBefore=s.meals,handBefore=s.handMeals;
+ CHECK(!eat(a,0,1700)&&s.meals==mealsBefore&&hole.loose[Food]==1&&m.hunger==96,610)
+ CHECK(plan(a,m,CARRY,1701)&&finish(a,m,1710)&&m.hand==Food,611)
+ CHECK(plan(a,m,PLACE,1711)&&finish(a,m,1723)&&!m.hand&&!hole.fruit&&hole.loose[Food]==1,612)
+ CHECK(!eat(a,0,1724)&&plan(a,m,CARRY,1725)&&finish(a,m,1734)&&eat(a,0,1735)&&s.handMeals==handBefore+1,613)
+ m.hand=m.rest=m.job=m.nev=0;m.hunger=100;s.z=0;
+ drop(a,0,0,Rabbit);
+ CHECK(hole.loose[Meat]==1&&!hole.meat&&!eat(a,0,1800),614)
+ CHECK(plan(a,m,CARRY,1801)&&finish(a,m,1810)&&m.hand==Meat,615)
+ CHECK(plan(a,m,PLACE,1811)&&finish(a,m,1823)&&!hole.meat&&!eat(a,0,1824),616)
+ CHECK(plan(a,m,CARRY,1825)&&finish(a,m,1834)&&eat(a,0,1835)&&s.handMeals==handBefore+2,617)
+ CHECK(!m.hand&&!hole.loose[Meat]&&m.hunger==20.,618)
+ m.job=m.rest=m.nev=0;hole.fruit=1;hole.fruitID=502;s.wild=1;
+ CHECK(eat(a,0,1900)&&!hole.fruit&&s.handMeals==handBefore+2,619)
 }

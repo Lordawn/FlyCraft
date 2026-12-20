@@ -107,7 +107,10 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
     if(frames.length<s.length)frames=new Float64Array(s.length);const frame=job.audit?new Float64Array(s.length):frames.subarray(0,s.length);await fill(bytes(frame))
     const start=performance.now(),data=sampler.encode(frame)
     encodeMs+=performance.now()-start;packetBytes+=data.byteLength
-    packet(data)
+    // Prefix and payload share storage until the next frame acknowledges consumption.
+    assert.equal(data.byteOffset,8)
+    const wire=Buffer.from(data.buffer,4,data.byteLength+4)
+    wire.writeUInt32LE(data.length);proc.stdin.write(wire)
     // A pipe write must finish before the packet storage is reused; the next frame depends on this packet.
     if(job.audit){
      const rates=new Float64Array((job.field?32:q)*1312);await fill(bytes(rates))
@@ -140,6 +143,10 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
    connection.hashes=shaSet(next)
   }else assert.equal((await exit)[0],0)
   assert.equal(s.kcByGroup.reduce((a,b)=>a+b,0),s.kcTransmissions)
+  assert.equal(s.heldEaten.reduce((x,y)=>x+y,0),s.handMeals)
+  assert.ok(s.pickedFood.reduce((x,y)=>x+y,0)<=s.actions[18])
+  assert.equal(s.gathered.reduce((v,x)=>v+x,0),s.actions[13])
+  s.gathered=Object.fromEntries([6,13,14,15,16,17,36].map(i=>[names[i],s.gathered[i]]))
   s.actions=Object.fromEntries(s.actions.map((v,i)=>[names[i],v]))
   if(job.field){
    s.fullSenses.version='general-1'

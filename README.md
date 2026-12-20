@@ -1,4 +1,4 @@
-# FlyCraft 0.8.0
+# FlyCraft 0.9.0
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -12,7 +12,9 @@ You can follow a single fly, watch a population evolve, or run three independent
 
 ### Training and observation
 
-Each program runs in its own world with 32 agents. You can train for up to 300 rounds in three consecutive batches of 100. In the exploration program, four difficulty levels vary the number of bats and the availability of fruit near the flies’ starting positions.
+Each program runs in its own world with 32 agents. You can train for up to 400 rounds in four consecutive batches of 100. In the exploration program, four difficulty levels vary the number of bats and the availability of fruit near the flies’ starting positions. The fourth batch combines loose food pickup and feeding with survival and skill practice.
+
+Each fly’s reinforcement depends on how often it completes the same action during a round. Gathering, mining, digging, logging and harvesting share one action. Collected items drop to the ground. Flies must pick up loose food before eating it. They can also eat fruit directly from a plant.
 
 Open the [training dashboard](runs/training/behaviors/index.html) locally to track behavior over time, compare individual flies, and see how each population fares in a natural environment. You can export CSV files by round or by individual. See the [training guide (中文)](docs/manual/training.md) for commands and data requirements.
 
@@ -47,7 +49,11 @@ FlyCraft 是一个方块世界模拟器。智能体以一只果蝇的大脑连�
 
 ### 训练与观察
 
-三条路线各有 32 个智能体，支持按 100 轮分批接续至第 300 轮。探索路线设有四级自然过渡场景，各级的蝙蝠数量和出生点附近的果实供给不同。打开[训练面板](runs/training/behaviors/index.html)可分别查看各世界的行为曲线、个体分布与投放结果，导出逐轮或逐个体 CSV。详见[训练命令和数据准备](docs/manual/training.md)。
+三条路线各有 32 个智能体，支持按 100 轮分批接续至第 400 轮。探索路线设有四级自然过渡场景，各级的蝙蝠数量和出生点附近的果实供给不同。第四批结合落地食物拾取、进食、技能训练与自由生存。
+
+强化幅度随每只果蝇本轮完成同一动作的次数调整。采摘、挖掘、采矿、伐木和收获共用采集动作。采集所得先落地，地上食物须拾取后才能吃，植株上的果实可直接吃。
+
+打开[训练面板](runs/training/behaviors/index.html)可分别查看各世界的行为曲线、个体分布与投放结果，导出逐轮或逐个体 CSV。详见[训练命令和数据准备](docs/manual/training.md)。
 
 ### 快速开始
 

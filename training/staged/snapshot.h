@@ -33,7 +33,7 @@ struct Snapshot{
    U k=change.id;auto& c=change.cell;
    put(k,c.height,c.natural,c.tree,c.wet,c.node,c.fruit,c.farm,c.meat,c.crop,c.irrigated,c.cleared,c.stack,c.fence,c.gate,c.station.type,c.station.ready,c.station.product,c.station.items[Water]);
    U mask=0;for(U n=1;n<=Post;n++)if(c.loose[n])mask|=1u<<n;
-   put(mask);
+   put(mask,c.loose[Food],c.loose[Meat]);
   }
   packMs+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
   printf("{\"frame\":%u,\"length\":%zu}\n",s.tick+1,data.size());

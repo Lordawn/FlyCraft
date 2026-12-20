@@ -2,7 +2,7 @@
 ;(()=>{
 const $=id=>document.getElementById(id),routes=['general','staged','explore'],title=['A · 综合训练','B · 分阶段拾放','C · 自主探索']
 const tab=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
-const presets={'生存':['eat','death','bat','starve'],'拾放':['carry','place'],'进食':['eat','paidMeals','heldMeals'],'繁殖':['pregnancies','lay','born'],'防御':['hit','defend','bat'],'农业':['sow','irrigate','harvest'],'生产':['wood','stone','kiln','smelt'],'存取':['store','withdraw','water','drink'],'死因':['bat','starve','rabbit','fly'],'强化':['positive','negative'],'自选':[]}
+const presets={'生存':['eat','death','bat','starve'],'拾放':['carry','place'],'进食':['eat','paidMeals','heldMeals'],'繁殖':['pregnancies','lay','born'],'防御':['hit','defend','bat'],'农业':['sow','irrigate','gatherCrop'],'采集与拾取':['gatherTotal','carry','place'],'资源来源':['gatherSoil','gatherStone','gatherOre','gatherTree'],'生产':['gatherWood','gatherStone','kiln','smelt'],'存取':['store','withdraw','water','drink'],'死因':['bat','starve','rabbit','fly'],'强化':['positive','negative'],'自选':[]}
 const options=['进食','拾放','防御'].map(p=>({segment:0,kind:'executions',smooth:0,axis:0,preset:p,keys:[...presets[p]]}))
 const palette=['#6be8cf','#ffbc62','#aeabff','#ff819f']
 const sum=a=>a.reduce((s,v)=>s+v,0),fmt=v=>v==null?'—':Number(v.toFixed(2)).toLocaleString('zh-CN')
@@ -12,7 +12,7 @@ function list(id,entries,value){
  const s=$(id);s.replaceChildren(...Object.entries(entries).map(([k,v])=>new Option(v,k)));s.value=value
 }
 function names(d,o){return o.kind==='executions'?{...d.names,...d.events}:d.names}
-function blocks(d,o){return o.segment===3?d.blocks:[d.blocks[d.blocks.length-1-o.segment]]}
+function blocks(d,o){return o.segment===4?d.blocks:[d.blocks[d.blocks.length-1-o.segment]]}
 function series(rows,key,metric,size){
  const raw=rows.map(r=>r.values[metric][key])
  return raw.map((_,i)=>sum(raw.slice(Math.max(0,i+1-size),i+1))/Math.min(i+1,size))
@@ -24,10 +24,10 @@ function drawTrend(){
  for(const id of ['plot','probe','trendSummary','trendNote','legends'])$(id).replaceChildren()
  if(!d){$('lag').textContent='等待读取本世界数据';return}
  const countB=d.blocks.length,base=(countB-1)*100
- if(o.segment>=countB&&!(o.segment===3&&countB>1))o.segment=0
+ if(o.segment>=countB&&!(o.segment===4&&countB>1))o.segment=0
  const seg=$('segment')
  seg.replaceChildren(...d.blocks.map((_,j)=>new Option((base+1-j*100)+'–'+(base+100-j*100)+' 轮',j)))
- if(countB>1)seg.add(new Option('按批次对齐',3))
+ if(countB>1)seg.add(new Option('按批次对齐',4))
  seg.value=String(o.segment)
  const all=names(d,o)
  o.keys=o.keys.filter(k=>all[k]);if(!o.keys.length)o.keys=['eat']
@@ -36,7 +36,7 @@ function drawTrend(){
  list('extra',{'':o.keys.length>=4?'请先移除一项':'选择行为…',...Object.fromEntries(Object.entries(all).filter(([k])=>!o.keys.includes(k)))},'')
  $('extra').disabled=o.keys.length>=4
  for(const id of ['axis','smooth'])$(id).selectedIndex=o[id]
- const rows=blocks(d,o),size=[1,5,10][o.smooth],compare=o.segment===3
+ const rows=blocks(d,o),size=[1,5,10][o.smooth],compare=o.segment===4
  const cur=d.blocks.at(-1).length,done=window.trio?.worlds[i]?.completed
  $('lag').textContent=done>cur+base?'趋势数据更新至第 '+(base+cur)+' 轮，监控已到第 '+done+' 轮。':''
  o.keys.forEach((k,j)=>{
@@ -67,7 +67,7 @@ function drawTrend(){
  for(const l of lines){
   if(!l.y.length)continue
   const pts=l.y.map((v,j)=>X(j)+','+Y(v)).join(' ')
-  svg+='<polyline fill="none" stroke="'+l.color+'" stroke-linejoin="round" stroke-width="2.2" '+(compare&&l.b<rows.length-1?(l.b===0?'opacity=".6" stroke-dasharray="2 4"':'opacity=".8" stroke-dasharray="8 4"'):'')+' points="'+pts+'"/>'
+  svg+='<polyline fill="none" stroke="'+l.color+'" stroke-linejoin="round" stroke-width="2.2" '+(compare&&l.b<rows.length-1?(l.b===2?'opacity=".9" stroke-dasharray="8 3 2 3"':l.b===0?'opacity=".6" stroke-dasharray="2 4"':'opacity=".8" stroke-dasharray="8 4"'):'')+' points="'+pts+'"/>'
   const last=l.y.length-1
   svg+='<circle cx="'+X(last)+'" cy="'+Y(l.y[last])+'" r="3.5" fill="'+l.color+'"/>'
  }
@@ -94,7 +94,7 @@ function drawTrend(){
 }
 function download(){
  const d=get(),o=selected(),all=names(d,o),lines=['世界,百轮区间,轮次,场景,等级,模拟倍速,指标,行为,原始数值']
- for(const b of blocks(d,o))for(const r of b)for(const k in all)lines.push([title[tab()],r.n>200?'201–300':r.n>100?'101–200':'1–100',r.n,r.scene,r.level,r.speed.toFixed(3),d.metricNames[o.kind],all[k],r.values[o.kind][k]].join(','))
+ for(const b of blocks(d,o))for(const r of b)for(const k in all)lines.push([title[tab()],r.n>300?'301–400':r.n>200?'201–300':r.n>100?'101–200':'1–100',r.n,r.scene,r.level,r.speed.toFixed(3),d.metricNames[o.kind],all[k],r.values[o.kind][k]].join(','))
  const a=document.createElement('a');a.download='FlyCraft-'+d.key+'-'+$('segment').value+'-'+o.kind+'.csv'
  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

@@ -56,8 +56,8 @@ test('ignition precedes kiln processing and consumes a single fuel unit',()=>{
 test('lost ore does not redirect a mining job or create duplicate resources',()=>{
  const sim=create(),e=sim.environment,w=sim.workbench,bag=e.kit()
  const c=[...e.cells.values()].find(c=>c.node?.kind==='ore')
- e.position(c.x,c.z,0);assert.ok(w.work({grip:true,variant:0}))
- assert.equal(bag.job.type,'ore')
+ e.position(c.x,c.z,0);assert.ok(w.work({direct:{collect:1}}))
+ assert.equal(bag.job.type,'collect');assert.equal(bag.job.source,'ore')
  advance(sim,1,22);c.node=null;advance(sim,23,44)
  assert.equal(bag.ore,0);assert.equal(w.economy.invalid,1)
  assert.ok(Math.abs(w.energy()-62)<1e-8)
@@ -171,7 +171,7 @@ test('two cardinal sources refill holes, but not dropped blocks or occupied cell
  assert.ok(w.work({direct:{install:1}}));advance(sim,21,50)
  assert.ok(w.natural(c.x,c.z)>0);assert.equal(c.node.kind,'dirt')
  w.settleWater(c);assert.ok(w.natural(c.x,c.z)>0)
- assert.ok(w.work({direct:{dig:1}}));advance(sim,51,75)
+ assert.ok(w.work({direct:{collect:1}}));advance(sim,51,75)
  assert.equal(w.natural(c.x,c.z),0)
 })
 test('a bucket scoops a full cell while two adjoining sources refill it',()=>{

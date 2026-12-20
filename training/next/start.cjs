@@ -3,7 +3,7 @@ const {fork}=require('node:child_process'),fs=require('node:fs'),path=require('n
 const route=process.argv[2],continuation=require('../continuation.cjs')
 const engine=route==='staged'?'staged':'general'
 const local=require('module').createRequire(require.resolve('../'+engine+'/runner.cjs'))
-const {plan,pick}=continuation.nextCourse(route,process.argv.includes('--third')?200:100),{json,hash}=require('../format.cjs')
+const {plan,pick}=continuation.nextCourse(route,process.argv.includes('--fourth')?300:process.argv.includes('--third')?200:100),{json,hash}=require('../format.cjs')
 const root=path.resolve(__dirname,'../..')
 const resume=process.argv.includes('--resume'),source=path.join(__dirname,'..',engine)
 const name=route+'-trio-0'+(plan.rounds/100),dir=path.join(root,'runs/training',name)
@@ -11,6 +11,7 @@ const read=f=>JSON.parse(fs.readFileSync(path.join(dir,f+'.json')))
 const letters=['A'],workers=[],now=()=>new Date().toISOString()
 const list=fs.readdirSync(source).filter(f=>/\.(cjs|cpp|cu|h|exe|ptx|cmd|js)$/.test(f))
 for(const f of ['web/brain.js','web/senses.js','web/vendor/three.min.js','data/annotations/neurons.csv.gz','training/weight-bank.cjs','training/format.cjs','training/pairing.cjs','training/social.cjs','training/course/funnel.h','src/genetics/genome.cjs','src/genetics/rates.json','web/habitat.js','web/world.js','web/labor.js','web/locomotion.js','web/population.js','web/workshop.js','data/connectome.bin.gz','training/eco/seed.cjs','training/course/scene.cjs','training/course/waters.cjs','training/readout.cjs','scripts/memory-links.cjs','scripts/assignment.cjs','scripts/acoustics.cjs','src/genetics/voice-range.cjs','data/annotations/Supplemental_file1_neuron_annotations.tsv','training/config/wiring.json'])list.push('../../'+f)
+
 list.push('../transfer.cjs','../continuation.cjs','../next/start.cjs','../next/live.cjs','../general/plan.cjs','index.hpp','stream.hpp','../trio.cjs','../structure.cjs')
 const files=Object.fromEntries(list.sort().map(f=>[f,hash(fs.readFileSync(path.join(source,f)))]))
 let batch,host,exitHost
@@ -90,7 +91,7 @@ async function main(){
  for(let round=batch.completed+1;round<=plan.rounds;round++){
   if(fs.existsSync(path.join(dir,'pause'))){batch.state='paused';break}
   const jobs=pick(history,round)
-  if(batch.waterRevision&&round>=batch.waterRevision.from&&!(route==='explore'&&(jobs[0].scene===0||jobs[0].scene===10)))for(const job of jobs)job.waterRevision=batch.waterRevision.version
+  if(batch.waterRevision&&round>=batch.waterRevision.from&&!(route==='explore'&&(jobs[0].scene===0||jobs[0].scene>=10)))for(const job of jobs)job.waterRevision=batch.waterRevision.version
   batch.current=jobs;batch.trainEnded=null;batch.roundStarted=now();save()
   console.log(batch.roundStarted,round,jobs.map(v=>v.name+'-'+v.level))
   if(!host&&!(partial&&round===first))await open()
