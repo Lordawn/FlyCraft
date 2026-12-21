@@ -28,19 +28,19 @@ function forget(view,k){
 function terrainChange(a,j,changed){
  const v=terrainView[a[j]],c=v.c,h=a[j+1],nat=a[j+2],tree=a[j+3],wet=!!a[j+4],node=a[j+5],fruitN=a[j+6],farm=a[j+7],meat=a[j+8],crop=a[j+9],irrigated=a[j+10],cleared=a[j+11],stack=a[j+12],fence=a[j+13],gate=a[j+14],station=a[j+15],lit=a[j+16],product=a[j+17],storedWater=a[j+18]
  const mask=a[j+19]
- const state=a.subarray(j+22,j+43),[slab,rim,part,qty,pack,fire,charge,progress]=state
+ const state=a.subarray(j+22,j+43),[slab,rim,part,qty,packageType,fire,charge,progress]=state
  materialSources(a[j],c,mask,node,wet,state,lit,tree)
  const signature=[h,...state,station,lit,product,storedWater].join('/')
  if(signature!==v.extraSig){
   v.extraSig=signature;forget(v,'extra')
-  if(slab||pack||station||state[20]){
+  if(slab||packageType||station||state[20]){
    const o=v.extra=new T.Group();o.userData.surface={};o.userData.contactSurface=true;o.position.set(c.x,h,c.z);scene.add(o)
    if(slab){
     box(o,0,-.25,0,1,.48,1,0x89929e)
     for(const [bit,dx,dz] of [[1,1,0],[2,-1,0],[4,0,1],[8,0,-1]])if(rim&bit)box(o,dx*.465,.025,dz*.465,dx?.07:1,.09,dz?.07:1,0xc8d0ce)
     if(part)craftIcon(o,part,0,.02,0,.67,qty||1)
    }
-   if(pack)craftIcon(o,pack,.13,.08,.08,.48,1)
+   if(packageType)craftIcon(o,packageType,.13,.08,.08,.48,1)
    if(state[20])box(o,0,.015,0,.95,.035,.12,0xe1d5ab)
    if(station===28)for(let s=0;s<4;s++){
     const u=[0,.28,0,-.28][s],w=[-.28,0,.28,0][s]

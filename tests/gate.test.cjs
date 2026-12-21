@@ -1,0 +1,17 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path')
+for(const engine of ['general','staged'])test(engine+' mirrors gate changes without changing held items',()=>{
+ const file=path.resolve(__dirname,'../training',engine,'sample.cjs')
+ const local=require('module').createRequire(file)
+ const src=fs.readFileSync(file,'utf8')
+ const mirror=local('node:fs').readFileSync(path.join(path.dirname(file),'mirror.js'),'utf8')
+ const modified=src.replace("fs.readFileSync(path.join(__dirname,'mirror.js'),'utf8')", "mirror+'\\n'")
+ const code=mirror.replace('function encode(a){','return {terrainChange,terrainView,bag:()=>pack};function encode(a){')
+ const sample=new Function('require','__dirname','module','mirror',modified+';return module.exports')(local,path.dirname(file),{},code)
+ const sim=sample.createSampler(2,{cudaVision:true,seed:2773150257,scene:4,level:1,bodySeeds:['a','b']})
+ const bag=sim.bag(),cell=sim.terrainView[2080].c,values=new Float64Array(43)
+ values[0]=2080;values[1]=values[2]=values[13]=values[14]=1
+ sim.terrainChange(values,0,new Set())
+ assert(cell.gate);assert.equal(sim.bag(),bag)
+ values[14]=2;sim.terrainChange(values,0,new Set());assert(cell.gate.open)
+ values[13]=values[14]=0;sim.terrainChange(values,0,new Set());assert(!cell.gate&&!cell.fence)
+})

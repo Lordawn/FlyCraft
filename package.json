@@ -15,7 +15,7 @@
     "single": "node cuda/server.cjs",
     "test:control": "node tests/control.cjs",
     "test:cuda": "node tests/test.cjs && node tests/evo-test.cjs",
-    "test": "node --test tests/behavior-distribution.test.cjs tests/collection.test.cjs tests/ecology.test.cjs tests/functional-allocation.test.cjs tests/genetics.test.cjs tests/labor.test.cjs tests/pulse.test.cjs tests/rounds.test.cjs tests/structural-plasticity.test.cjs tests/trio-panel.test.cjs tests/trio.test.cjs tests/wiring.test.cjs tests/training.test.cjs",
+    "test": "node --test tests/behavior-distribution.test.cjs tests/collection.test.cjs tests/ecology.test.cjs tests/functional-allocation.test.cjs tests/genetics.test.cjs tests/labor.test.cjs tests/pulse.test.cjs tests/rounds.test.cjs tests/structural-plasticity.test.cjs tests/trio-panel.test.cjs tests/trio.test.cjs tests/wiring.test.cjs tests/training.test.cjs tests/gate.test.cjs",
     "train": "node scripts/train-independent.cjs",
     "train:2": "node scripts/train-independent.cjs --from=100",
     "train:4": "node scripts/train-independent.cjs --from=300",
