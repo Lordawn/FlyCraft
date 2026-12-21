@@ -12,8 +12,8 @@ async function make(k,d){
  const seed=()=>crypto.randomBytes(32).toString('hex')
  const cfg={...t.cfgFor('A',seed()),slotSeeds:Array.from({length:32},seed)}
  const data=await t.prepare(cfg),maps=data.manifest.maps.map(x=>x.sha256)
- assert.equal(data.manifest.neurons,134178);assert.equal(data.e,2698236)
- assert.equal(new Set(maps).size,32);assert(data.manifest.maps.every(v=>v.inputs===3120))
+ assert.equal(data.manifest.version,'FlyCraft-R5-Odor64-v1');assert.equal(data.manifest.neurons,134178);assert.equal(data.e,2698236)
+ assert.equal(new Set(maps).size,32);assert(data.manifest.maps.every(v=>v.inputs===3976&&v.wiringV3.noPositiveExternal===0))
  const w=data.g.initial
  assert(w.every(x=>x instanceof Float64Array&&x.length===data.e))
  const structure={policy:require('../structure.cjs').policy,round:0,flies:maps.map(()=>({edges:[],stats:{}}))}

@@ -8,7 +8,7 @@ KERNEL(probe){
  bool active=b.signal[cmd]>0;
  if(active)u.intent++;
  if(a.scene==9&&cmd!=CARRY&&cmd!=PLACE)return;
- bool env=false,ready=false;
+ bool env=false,ready=false;U op5=0,site5=0;
  if(cmd==SECRETE||cmd==MATING_OPEN||cmd==MATING_CLOSE){
   env=true;ready=!b.job&&!b.signal[HIT]&&t>=b.hurt&&!b.impact;
  }else if(cmd==HIT||cmd==DEFEND){
@@ -30,8 +30,8 @@ KERNEL(probe){
   env=b.hand==Food||b.hand==Meat||nearby(a,b,EAT,1.2,t)>=0;
   ready=env&&!b.job&&t>=b.rest&&!b.impact;
  }else if(s.costs[cmd*2]>0){
-  U kind=cmd;env=plan(a,b,cmd,t,true,&kind);
-  ready=env&&!b.job&&t>=b.cool&&t>=b.hurt&&!b.impact&&!b.locked&&b.energy+1e-8>=s.costs[kind*2+1];
+  R kind=0;env=plan(a,b,cmd,t,true,&kind,&op5,&site5);
+  ready=env&&!b.job&&t>=b.cool&&t>=b.hurt&&!b.impact&&!b.locked&&b.energy+1e-8>=kind;
  }
  if(cmd==EAT){
   if(active&&!env)atomicAdd(&s.emptyEat,1u);
@@ -41,6 +41,16 @@ KERNEL(probe){
    if(!b.foodSince)b.foodSince=t;
   }else b.foodSince=0;
  }
+ if(cmd==HIT){op5=39;site5=1;}
+ if(env&&op5){
+  U* row=measureOp(a,f,op5);
+  row[Frames]++;
+  if(b.previousOp[cmd]!=op5||b.previousTarget[cmd]!=site5)row[Segments]++;
+  if(ready)row[ReadyFrames]++;
+  if(active){row[IntentFrames]++;if(ready)row[ReadyIntent]++;}
+ }
+ b.previousOp[cmd]=env?op5:0;b.previousTarget[cmd]=site5;
+
  if(env)u.opportunity++;
  if(ready){u.ready++;if(active)u.both++;}
 }

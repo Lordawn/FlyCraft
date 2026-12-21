@@ -1,7 +1,7 @@
 'use strict'
 const fs=require('fs'),assert=require('assert/strict')
 const read=f=>fs.readFileSync(f,'utf8').replaceAll('\r','')
-const k=process.argv[2],base='../'+k+'/',work=base
+const k=process.argv[2],base='../'+k+'/',work=k==='general'?'../general/':base
 assert(['general','staged'].includes(k))
 let s=['../course/funnel.h','shared.h',base+'core.cu',work+'work.cu',base+'scenes.cu',base+'body.cu',work+'probe.cu',base+'neural.cu',work+'tests.cu',base+'vision.cu',base+'atmosphere.cu',base+'delta.cu'].map(read).join('\n')
 function replace(a,b){assert(s.includes(a),a);s=s.replaceAll(a,b)}

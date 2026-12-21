@@ -1,5 +1,14 @@
 #define KERNEL(name) extern "C" __global__ void name(Task a,U sub)
 #define D __device__
+D U opRow(U op,U kind,U item){
+ if(op==ASSEMBLE)return 40+item;
+ if(op==HARVEST_RAW)return 80+kind;
+ return op;
+}
+D U* measureOp(Task& a,U f,U op){return a.metrics+(f*OpRows+op)*OpFields;}
+D U* activeOp(Task& a,Body& b){return measureOp(a,U(&b-a.body),opRow(b.op,b.gather,b.item));}
+
+
 D U mix(U x){x=(x^(x>>16))*0x7feb352du;x=(x^(x>>15))*0x846ca68bu;return x^(x>>16);}
 D R rnd(World& s){s.z=1664525u*s.z+1013904223u;return R(s.z)*0x1p-32;}
 D R mapRnd(World& s){s.randomID=U((16807ull*s.randomID)%2147483647ull);return R(s.randomID)/2147483647.;}
@@ -17,7 +26,7 @@ D void soundPulse(Task& a,R x,R z,R power,R y,U when){
  if(w.np>=256){w.failed=3;return;}
  w.pulses[w.np++]={x,z,power,y,when,U(h>0.&&y<=h+.9)};
 }
-D bool clear(Cell& c){return c.natural>.3&&!c.fence&&!c.node&&!c.crop&&!c.station.type&&!c.tree&&!c.fruit;}
+D bool clear(Cell& c){return !c.slab&& c.natural>.3&&!c.fence&&!c.node&&!c.crop&&!c.station.type&&!c.tree&&!c.fruit;}
 D bool solid(Cell& c){return c.fence&&c.gate!=2;}
 D bool treeNear(Task& a,R x,R z,R radius){
  for(int i=nearInt(x)-3;i<=nearInt(x)+3;i++)for(int j=nearInt(z)-3;j<=nearInt(z)+3;j++)
@@ -108,7 +117,18 @@ D void emit(Task& a,U f,U kind,U anchor,U end,int cache=0,R factor=1.){
  R gain=kind==DEATH?-.012:.006*(kind==CONTACT?.25:1.)*(b.last[key]?fmin(1.,.2+(now-b.last[key])/100.):1.);
  if(kind==MATING_STEP)gain=.00010616374775453668;
  b.last[key]=now;
- b.ev[b.nev++]={int(anchor),int(end*5),cache,kind,gain*factor*personalScale(a,f,kind)};
+ const R scale5=personalScale(a,f,kind);
+ const R gain5=gain*factor*scale5;
+ const U physical=kind==HIT?39u:((kind==PLACE||kind==COLLECT||kind==CARRY||kind==INSTALL||kind==STORE||kind==WITHDRAW||kind==DISMANTLE)&&b.job==kind?opRow(b.op,b.gather,b.item):0u);
+ if(physical){
+  U* row=measureOp(a,f,physical);
+  row[FinishJobs]++;
+  if(scale5==0.)row[GainZero]++;
+  row[ScaleSum]+=U(scale5*10000.+.5);
+  row[GainSum]+=U(gain5*10000000.+.5);
+ }
+ b.ev[b.nev++]={int(anchor),int(end*5),cache,kind,gain5,0u,physical};
+
 }
 D void fuel(Task& a,U f,R amount){
  Body& b=a.body[f];
@@ -125,8 +145,20 @@ D void die(Task& a,U f,U why){
   Life& p=b.pedigree;p.died=s.tick+1;p.cause=why;
   a.field->log[p.id-1]=p;a.field->alive--;
  }
+  // Release once. An intact carried tool keeps its contents and durability.
+ U deadCell=cell(b.x,b.z);
+ if(b.hand){a.cells[deadCell].loose[b.hand]++;b.hand=0;}
+ if(b.tool.type){
+  U best=4096;R distance=1.e9;
+  for(U i=0;i<4096;i++)if(!a.cells[i].package.type&&!a.cells[i].slab){
+   R d=range(b,i);if(d<distance){distance=d;best=i;}
+  }
+  if(best==4096){s.failed=768;return;}
+  a.cells[best].package=b.tool;b.tool=Tool{};a.cells[best].rev++;
+ }
+
  b.dead=why;b.hp=0;s.death[why]++;
- if(b.job){Funnel& u=a.flow[f*48+b.job];u.interrupted++;u.killed++;b.job=0;s.interrupted++;}
+ if(b.job){Funnel& u=a.flow[f*48+b.job];u.interrupted++;u.killed++;activeOp(a,b)[Stops]++;b.job=0;s.interrupted++;}
  if(why>=Bat&&why<=Fly)drop(a,b.x,b.z,Fly);
 }
 D void damage(Task& a,U f,U cause,R amount){
@@ -152,6 +184,7 @@ D void vital(Task& a,U f,U t){
  if(b.foe){Mob& m=s.mobs[b.foe-1];if(!m.hp||m.owner!=f)b.foe=0;}
 }
 D void eatFruit(World& s,Cell& c){if(!--c.fruit&&!c.farm)s.wild--;}
+D void tickKilns(Task& a,U t);
 D void grow(Task& a,U t){
  World& s=*a.world;
  s.credit+=.05*(a.field?.2875:a.scene==1&&a.level==3?.20:a.scene==5&&a.level==4?.9:.5175);
@@ -159,16 +192,13 @@ D void grow(Task& a,U t){
   s.credit-=1;
   if(s.wild<(a.field?28:50))for(int it=0;it<100;it++){
    int x=nearInt(mapRnd(s)*56-28),z=nearInt(mapRnd(s)*56-28);Cell& c=a.cells[cell(x,z)];
-   if(!c.natural||c.height<=.3||c.fence||c.crop||c.station.type||c.node||treeNear(a,x,z,2.600001))continue;
+   if(c.slab||!c.natural||c.height<=.3||c.fence||c.crop||c.station.type||c.node||treeNear(a,x,z,2.600001))continue;
    bool ok=true;
    for(int i=-4;i<=4&&ok;i++)for(int j=-4;j<=4;j++)if(i*i+j*j<=16&&a.cells[cell(x+i,z+j)].fruit){ok=false;break;}
    if(ok){c.fruit=1;c.fruitID=++s.foodID;c.farm=0;s.wild++;break;}
   }
  }
- for(U j=s.nf;j>0;j--){
-  Tool& v=a.cells[s.fixtures[j-1]].station;
-  if(v.ready&&t>=v.ready){v.ready=0;if(v.product==Pot)s.pots++;else s.copper++;s.fixtures[j-1]=s.fixtures[--s.nf];}
- }
+ tickKilns(a,t);
  for(U j=s.nc;j>0;j--){
   Cell& c=a.cells[s.crops[j-1]];
   if(c.crop<=t){
@@ -244,11 +274,14 @@ D void impact(Task& a,U f,U t){
   R d=dist(p.x,p.z,b.x,b.z);if(d<best){best=d;target=i+50;}
  }
  if(target<0)return;
+ bool chisel=b.swingTool&&b.tool.uid==b.swingTool&&b.tool.type==Chisel&&b.tool.life;
+ R strikeDamage=chisel?21.:20.;
+ if(chisel&&!--b.tool.life)b.tool=Tool{};
  if(target>=50){Body& p=a.body[target-50];soundPulse(a,p.x,p.z,.5,fmin(p.y,b.y),t);}
  else{Mob& m=s.mobs[target];soundPulse(a,m.x,m.z,.5,fmin(m.y,b.y),t);}
- if(target>=50)damage(a,target-50,Fly,20);
+ if(target>=50)damage(a,target-50,Fly,strikeDamage);
  else{
-  Mob& m=s.mobs[target];m.hp=fmax(0.,m.hp-20.);
+  Mob& m=s.mobs[target];m.hp=fmax(0.,m.hp-strikeDamage);
   if(!m.hp){U kind=target<34?Rabbit:Bat;drop(a,m.x,m.z,kind);s.kills[kind]++;if(b.foe==U(target+1))b.foe=0;}
   else if(target<34){m.attacker=f;m.angry=t+80;m.next=t+3;}
  }

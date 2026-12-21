@@ -71,10 +71,10 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  a.xr=checked<U>(n+1);a.xs=checked<U>(nx);a.xw=checked<R>(nx);a.isKC=checked<B>(n);a.lastFire=mem<U>(states);
  a.decay=mem<R>(410,true);a.base=mem<R>(e,true);a.w=mem<R>(q*e);
  for(U i=0;i<q;i++){std::vector<R> ww(e);readExact(ww.data(),e*8);call("cuMemcpyHtoD_v2",(D)(a.w+i*e),ww.data(),size_t(e)*8);std::vector<R> back(e);download(back.data(),a.w+i*e,e);if(memcmp(ww.data(),back.data(),size_t(e)*8))fail("weights");}
- a.flow=mem<Funnel>(cap*48);a.recent=rolling?mem<U>(cap*48):nullptr;a.spikesTotal=mem<U>(states);
+ a.flow=mem<Funnel>(cap*48);a.metrics=mem<U>(cap*OpRows*OpFields);a.recent=rolling?mem<U>(cap*48):nullptr;a.spikesTotal=mem<U>(states);
  a.bits=mem<U>(cap*a.words);a.stamp=mem<U>((states+31)/32);a.work=mem<U>((states+31)/32);a.spikes=mem<U>(states);
  a.until=mem<U>(states);a.hist=mem<U>(size_t(states)*H);a.top=mem<U>(states);
- a.v=mem<R>(states);a.rates=mem<R>(cap*1312);a.score=mem<R>(q*e);a.edges=mem<U>(q*e);
+ a.v=mem<R>(states);a.rates=mem<R>(cap*1440);a.score=mem<R>(q*e);a.edges=mem<U>(q*e);
  a.pos=mem<R>(q*L);a.neg=mem<R>(q*L);a.sizes=mem<U>(q);
  a.input=mem<R>(88+4096*6+300+q*4,true);a.cells=mem<Cell>(4096);
  a.saved=mem<R>(3*q*CAP);a.keys=mem<U>(3*q*CAP);
@@ -92,10 +92,10 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  auto run=[&](P fn,U x,U y=1,U width=T){call("cuLaunchKernel",fn,x,y,1u,width,1u,1u,0u,stream,args,P{});};
 
  const U span=1;
- const bool audit=getenv("FLY_GENERAL_AUDIT")!=nullptr;
- a.air=mem<float>(16*50700);a.recHistory=mem<R>(117*cap);
+ const bool audit=getenv("FLY_R13_AUDIT")!=nullptr;
+ a.air=mem<float>(16*50700);a.recHistory=mem<R>(149*cap);
  P diffuse=kernel("diffuse"),sources=kernel("injectSources"),landClimate=kernel("landClimate"),chemo=kernel("chemoAudio");
- a.packet=mem<R>(1000000);a.eyeGen=mem<U>(288*cap);a.hits=mem<EyeHit>(288*cap);a.active=mem<U>(1312);
+ a.packet=mem<R>(1000000);a.eyeGen=mem<U>(288*cap);a.hits=mem<EyeHit>(288*cap);a.active=mem<U>(1440);
  P rays=kernel("rays"),eyes=kernel("eyeChannels"),active=kernel("activeInputs");
  a.staticTable=mem<R>(1200000);
  a.heads=mem<U>(n);a.stampRound=mem<U>(states);a.buds=mem<Bud>(GROW*q);
@@ -125,7 +125,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
   printf("GPU rules passed\n");return 0;
  }
  auto tick=[&](){
-  run(rays,3,cap);run(eyes,1);run(diffuse,(8*50700+T-1)/T);run(sources,1);run(landClimate,(4225+T-1)/T);run(chemo,1);run(active,(cap*1312+T-1)/T);run(sense,1);
+  run(rays,3,cap);run(eyes,1);run(diffuse,(8*50700+T-1)/T);run(sources,1);run(landClimate,(4225+T-1)/T);run(chemo,1);run(active,(cap*1440+T-1)/T);run(sense,1);
   for(sub=0;sub<5;sub++){
    run(fire,(states+T-1)/T);run(dispatch,1);run(prop,256);
   }
@@ -153,8 +153,8 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
   start=std::chrono::steady_clock::now();snapshot.exchange(a,stream);exchange+=lap(start);
   if(fused)call("cuGraphLaunch",exec,stream);else tick();
   if(audit){
-   call("cuStreamSynchronize",stream);download(snapshot.rates.data(),a.rates,cap*1312);
-   writeExact(snapshot.rates.data(),cap*1312*8);
+   call("cuStreamSynchronize",stream);download(snapshot.rates.data(),a.rates,cap*1440);
+   writeExact(snapshot.rates.data(),cap*1440*8);
    U digest[4];download(digest,a.digest+4*i,4);writeExact(digest,sizeof(digest));
   }
   if((i+span)%256==0){
@@ -177,7 +177,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  for(U i=0;i<cap;i++){
   const auto& b=bodies[i];
   if(!std::isfinite(b.hp+b.hunger+b.energy+b.x+b.y+b.z)||(b.hp<=0&&!(field&&b.dead&&b.hp==0))||b.hp>100||b.hunger<0||b.hunger>100||b.energy< -1e-6||b.energy>100)fail("vitals");
-  if(b.hand>Post||(b.hand&&b.tool.type))fail("single hand");
+  if(b.hand>Rod||b.hand==Pot||(b.hand&&b.tool.type))fail("single hand");
   if(a.paired&&(b.hunger!=0||b.x!=b.ax||b.z!=b.az))fail("fixed position");
  }
  printf("{\"ms\":%.6f,\"ticks\":%u",ms,s.tick);
@@ -195,9 +195,10 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
   }
   printf("]");
  }
- U ports[1312];download(ports,a.active,1312);array("activeInputs",ports,1312);
+ U ports[1440];download(ports,a.active,1440);array("activeInputs",ports,1440);
  printf(",\"profile\":{\"changedCellBytes\":%llu,",(unsigned long long)snapshot.cellBytes);printf("\"deviceWait\":%.5f,\"exchange\":%.5f,\"downloadAndPack\":%.5f,\"inputBytes\":%.0f}",deviceWait,exchange,snapshot.packMs,snapshot.inputBytes);
- array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("cancelled",s.cancelled,cap*48);array("pickedFood",s.pickedFood,cap);array("heldEaten",s.heldEaten,cap);array("gathered",s.gathered,43);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
+ std::vector<U> metrics(cap*OpRows*OpFields);download(metrics.data(),a.metrics,metrics.size());array("opMetrics",metrics.data(),int(metrics.size()));
+ array("operations",s.operations,40);array("opByFly",s.byFly,40*cap);array("products",s.products,32);array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("cancelled",s.cancelled,cap*48);array("pickedFood",s.pickedFood,cap);array("heldEaten",s.heldEaten,cap);array("gathered",s.gathered,43);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
  printf("}\n");fflush(sinkPipe);
  static_assert(sizeof(Funnel)==14*4);
  if(!field){
@@ -222,8 +223,8 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  zero(a.top,states); // Every ring read is bounded by the current spike count.zero(a.digest,capacity*4);
  if(a.xReady)zero(a.xReady,overlayWords*cap);
  zero(a.bits,q*a.words);zero(a.lastFire,states);zero(a.v,states);
- zero(a.until,states);zero(a.spikesTotal,states);zero(a.flow,q*48);
- zero(a.air,16*50700);zero(a.recHistory,117*q);zero(a.active,1312);zero(a.hits,288*q);zero(a.eyeGen,288*q);
+ zero(a.until,states);zero(a.spikesTotal,states);zero(a.flow,q*48);zero(a.metrics,cap*OpRows*OpFields);
+ zero(a.air,16*50700);zero(a.recHistory,149*q);zero(a.active,1440);zero(a.hits,288*q);zero(a.eyeGen,288*q);
  zero(a.pos,q*L);zero(a.neg,q*L);zero(a.sizes,q);
  }
  return 0;

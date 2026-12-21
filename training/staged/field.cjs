@@ -6,7 +6,7 @@ const seedFor=world=>[0x577a1193,0x19a5e031,0x7dc60351]['ABC'.indexOf(world)]
 const spec={version:1,seconds,cap,interval:100,foodRate:.2875,foodCap:28,genomes:false,inherit:'one-parent-whole',frozen:true,founderDefaults:{lifespanTicks:18000,retention:.935,voiceHz:[.75,5],species:0},lifeColumns:['id','mother','father','donor','founderSlot','generation','female','bornTick','deathTick','deathCause','meals']}
 function validate(s,q){
  assert.equal(s.fullSenses.frames,s.ticks)
- assert.equal(s.fullSenses.version,'staged-1')
+ assert.equal(s.fullSenses.version,'V7-R14')
  for(const k of ['revived','injected','rations','updates','positives','negatives'])assert.equal(s[k],0,k)
  assert.equal(s.lives.length,q+s.hatched)
  assert.equal(s.laid,s.hatched+s.pendingEggs+s.blockedBirths)

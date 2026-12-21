@@ -76,7 +76,7 @@ async function main(){
   const name='\\\\.\\pipe\\fc12-'+crypto.randomBytes(16).toString('hex')+'-'
   await Promise.all(workers.map((p,i)=>ask(p,{listen:name+i,audit})))
   const env={...process.env}
-  if(audit)env.FLY_STAGED_AUDIT='1'
+  if(audit)env.FLY_R14_AUDIT='1'
   host=track(cp.spawn('training/independent/'+binary+'.exe',['--resident',name,'12'],{windowsHide:true,stdio:['ignore','inherit','inherit'],env}))
   closed=once(host,'close');b.gpuPid=host.pid
  }
@@ -113,15 +113,17 @@ async function main(){
    b.state='evaluating';save()
    for(const k of routes)await require('../training/independent/eval.cjs').evaluate(out,k,r,!!test,x=>{b.eval=x;save()})
   }
-  b.completed=r;b.state='committed';save()
   for(const row of rows)output.record(row.route,'round-'+r,row)
+  b.completed=r;b.state='committed';save()
   console.log(now(),'committed',r,b.trainMs,seconds*1000/b.trainMs)
  }
  await release();await Promise.all(workers.map(p=>ask(p,{stop:true})))
  b.state=b.completed===end?'finished':test?'checked':'paused';b.finished=now();save()
 }
 async function guard(){
- if(!test){assert(!fs.existsSync(cycle.stop),'Training paused');assert.equal(binary,'sparse')}
+ if(!test){
+  assert(!process.env.FLY_NO_HISTORY&&!process.env.FLY_NO_ARCHIVE,'Training requires history and checkpoints')
+  assert(!fs.existsSync(cycle.stop),'Training paused');assert.equal(binary,'sparse')}
  const lock=net.createServer(s=>s.end())
  lock.listen('\\\\.\\pipe\\flycraft-independent-'+(test||'production'));await once(lock,'listening')
  if(!test)track(cp.fork('scripts/monitor-independent.cjs',[],{windowsHide:true,stdio:['ignore','inherit','inherit','ipc']}))

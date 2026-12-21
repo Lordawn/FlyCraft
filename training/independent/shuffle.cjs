@@ -1,7 +1,25 @@
 'use strict'
 const assert=require('node:assert/strict'),crypto=require('node:crypto')
 // IDs are zero-based positions in the route's immutable 32-model roster.
+function balanced(round){
+ const block=Math.floor((round-1)/4),col=(round-1)%4
+ function shuffle(list,tag){
+  let i=0
+  for(let n=list.length;n>1;n--){
+   let w;do w=crypto.createHash('sha256').update('r6/groups/'+block+'/'+tag+'/'+i++).digest().readUInt32LE();while(w>=4294967296-4294967296%n)
+   const j=w%n;[list[j],list[n-1]]=[list[n-1],list[j]]
+  }
+  return list
+ }
+ function perms(xs){return xs.length?xs.flatMap(x=>perms(xs.filter(y=>x!==y)).map(z=>[x,...z])):[[]]}
+ const p=perms([0,1,2,3]),extra=shuffle(p.filter(v=>!v[0]),'orbit').slice(0,2)
+ const rows=shuffle(p.concat(extra.flatMap(a=>[0,1,2,3].map(n=>a.map(x=>(x+n)%4)))),'id')
+ const slots=shuffle([0,1,2,3],'world'+col)
+ const ids=slots.map((s,g)=>shuffle(rows.flatMap((v,i)=>v[col]===s?[i]:[]),'member'+col+'/'+g))
+ assert(ids.every(x=>x.length===8));return {slots,ids}
+}
 function groups(route,round){
+ if(route==="explore")return balanced(round).ids
  const a=Array.from({length:32},(_,i)=>i)
  let draw=0
  for(let n=32;n>1;n--){
@@ -67,4 +85,4 @@ function recentFor(names,ids,history){
  }))
  return recent
 }
-module.exports={groups,order,select,recentFor}
+module.exports={balanced,groups,order,select,recentFor}

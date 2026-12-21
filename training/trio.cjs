@@ -13,7 +13,7 @@ function course(route){
  const {plan:base,success}=require(route==='staged'?'./staged/plan.cjs':'./general/plan.cjs')
  const plan={...base,route,worlds:[32],gender:'sha256-shuffle-v1',targets:route==='explore'?null:base.targets}
  function pick([h],round){
-  assert.equal(h.length,round-1);assert(Number.isInteger(round)&&round>0&&round<=plan.rounds)
+  assert.equal(h.length,round-1)
   const recent=h.filter(x=>!x.scene).slice(-4)
   const past=j=>h.filter(x=>x.scene===j)
   const missing=j=>recent.length&&recent.every(x=>!success(x,j))
@@ -34,8 +34,7 @@ function course(route){
   const p=past(scene),last=p.at(-1)
   let level=1
   if(last&&scene<9){
-   const ok=success(last,scene)
-   level=Math.max(1,Math.min(plan.levels[scene],last.level+(ok>=[0,5,1,3,4,1,2,5,5][scene]?1:ok===0?-1:0)))
+   level=require('./independent/program.cjs').level(scene,p,last,plan.levels[scene])
   }
   return [{world:'A',round,scene,level,name:plan.names[scene],seed:(plan.seed+Math.imul(round,0x9e3779b9))>>>0,females:mask(route,round),paired:scene===5&&level<=2,seconds:plan.seconds,variant:p.length}]
  }

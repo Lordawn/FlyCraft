@@ -15,10 +15,10 @@ section{border-radius:14px;background:#182633;padding:20px;margin-bottom:18px}.r
 #trends .controls{gap:6px 14px}#trends select{max-width:190px}
 @media(max-width:600px){#trends{padding:12px}#trends label{display:flex;align-items:center}#trends .controls{gap:3px 9px}#trends select{max-width:138px}}
 </style>
-<header class=row><h1>FlyCraft　<small>训练观察 · <span id="batchRange">待启动</span> · 每轮 <span id="duration">300</span> 秒 · 每路线 4 × 8 · 每轮重排</small></h1><small id=time></small></header>
+<header class=row><h1>FlyCraft　<small>训练观察 · R6 · <span id="batchRange">待启动</span> · 每轮 <span id="duration">300</span> 秒 · 每路线 4 × 8 · 每轮重排</small></h1><small id=time></small></header>
 <nav id=nav aria-label="选择路线"></nav><div id=warn role=status></div>
 <section id=status></section>
-<p>每个标签页汇总同一路线的 32 只果蝇。编号跟随原模型，个人强化占比取前四轮与当前轮。覆盖数按个体去重，均值包含零次个体。死亡和复活只计数，不触发惩罚。</p>
+<p>每个标签页汇总同一路线的 32 只果蝇。编号跟随原模型，个人强化占比取前四轮与当前轮。覆盖数按个体去重，均值包含零次个体。死亡和复活只计数，不触发惩罚。具体操作与行为链见行为计数，和对应的动作输出有重叠，不能相加。</p>
 <section id="trends">
 <div class="row"><h2 id="trendTitle">逐轮行为趋势</h2><button id="trendDownload" disabled>导出逐轮 CSV</button></div>
 <div class="controls"><label>轮次<select id="segment"><option>本批</option><option>上一批</option><option>两批对齐</option></select></label>
@@ -54,7 +54,7 @@ function draw(){
  el('export').disabled=true
  el('warn').textContent=x?.error||''
  if(!x){el('status').textContent='等待路线监控数据';return}
- const {time,gpu,cpu,ram,names,labels}=trio;el('duration').textContent=trio.roundSeconds??300;el('batchRange').textContent=(trio.base+1)+'–'+trio.end+' 轮'
+ const {time,gpu,cpu,ram,labels}=trio;const names=metric==='executions'?{...trio.names,...trio.extra}:trio.names;if(!names[pref.action])pref.action=i===1?'carry':'eat';el('duration').textContent=trio.roundSeconds??300;el('batchRange').textContent=(trio.base+1)+'–'+trio.end+' 轮'
  el('time').textContent='采样 '+new Date(time).toLocaleString()
  if(['training','evaluating'].includes(x.state)&&Date.now()-Date.parse(time)>35000)el('warn').textContent+=' 采样已超过 35 秒，请检查监控进程。'
  const [u,v,t,p,c]=(gpu||'').split(',')
@@ -63,7 +63,7 @@ function draw(){
  const step=n?' · '+(a.progress??0)+' / '+n+' 步':''
  const side={baseline:'未训练组',after:'训练组'}[a.side]||''
  const status=el('status')
- status.innerHTML='<div class=row><h2>'+r+' / '+trio.end+' 轮已完成</h2><b>上轮训练 '+(x.speed?x.speed.toFixed(2)+'×':'—')+'</b></div><progress max="'+trio.end+'" value="'+r+'"></progress>'
+ status.innerHTML='<div class=row><h2>'+r+' / '+trio.end+' 轮已完成</h2><b>上轮整体 '+(trio.realSpeed?trio.realSpeed.toFixed(2)+'×':'—')+' · 本路线 '+(x.speed?x.speed.toFixed(2)+'×':'—')+'</b></div><progress max="'+trio.end+'" value="'+r+'"></progress>'
  const line=s=>{const e=document.createElement('div');e.textContent=s;status.append(e)}
  line('第 '+(a.round??r)+' 轮 · '+(phase[a.phase]||x.state)+' '+side+' · '+(a.phase==='training'?x.scene:a.scene||'')+step)
  line('4 个世界合并　独立脑 '+(x.verified?.independent[0]??'—')+' / 32　每世界 4 雄 + 4 雌　上轮末新增连接存量 '+(x.structure?.total??'—'))
@@ -82,7 +82,7 @@ function draw(){
  }
  if(a.phase==='frozen'||a.phase==='field')line('评估结束后才计入已完成轮次。评估行为不计入下方统计。')
  for(const [j,y] of (x.field||[]).entries())if(y)line('投放 · '+(j?'训练组':'未训练组')+'　中位寿命 '+y.medianSec+' 秒　进食 '+y.meals+'　孵化 '+y.hatched)
- for(const [id,obj] of [['action',names],['metric',labels]])if(!el(id).length)for(const k in obj)el(id).add(new Option(obj[k],k))
+ for(const [id,obj] of [['action',names],['metric',labels]]){if(el(id).length!==Object.keys(obj).length)el(id).replaceChildren(...Object.entries(obj).map(([k,v])=>new Option(v,k)))}
  el('period').selectedIndex=period;el('metric').value=metric;el('action').value=pref.action
  if(!data||r<=trio.base){el('range').textContent='本批尚无完成轮次';return}
  el('range').textContent='第 '+[trio.base+1,Math.max(trio.base+1,r-9),r][period]+'–'+r+' 轮 · 均值含全部 32 只，覆盖为非零个体数。'
@@ -100,7 +100,7 @@ function csv(){
  if(!data||x.completed<=trio.base)return
  const lines=['路线,起始轮,结束轮,脑编号,接线摘要,行为,指标,数值']
  const r=x.completed,first=[trio.base+1,Math.max(trio.base+1,r-9),r][period]
- for(const [k,a] of Object.entries(data))a[metric].values.forEach((v,j)=>lines.push([titles[i],first,r,j+1,x.ids[j],trio.names[k],trio.labels[metric],v].join(',')))
+ for(const [k,a] of Object.entries(data))if(a[metric])a[metric].values.forEach((v,j)=>lines.push([titles[i],first,r,j+1,x.ids[j],trio.names[k]??trio.extra[k],trio.labels[metric],v].join(',')))
  const a=document.createElement('a');a.download=['FlyCraft',routes[i],first,r,metric].join('-')+'.csv'
  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }

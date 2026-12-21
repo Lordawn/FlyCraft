@@ -37,10 +37,10 @@ if(fusion){
  sub('a.sizes+f,1u','a.sizes+sub*a.qty+f,1u')
  sub('a.world->cacheSize[bank]:a.sizes[f]','a.world->cacheSize[bank]:a.sizes[sub*a.qty+f]')
  sub('KERNEL(act){','KERNEL(act){\n for(U i=threadIdx.x;i<MAXE*a.qty;i+=T)a.sizes[i]=0;')
- cpp('run(active,(cap*1312+T-1)/T);run(sense,1);','run(sense,(cap*1312+T-1)/T);')
+ cpp('run(active,(cap*1440+T-1)/T);run(sense,1);','run(sense,(cap*1440+T-1)/T);')
  sub('KERNEL(sense){',`KERNEL(sense){
  U ix=blockIdx.x*T+threadIdx.x;
- if(ix<a.qty*1312&&a.rates[ix]!=0.)atomicOr(a.active+ix%1312,1u);
+ if(ix<a.qty*1440&&a.rates[ix]!=0.)atomicOr(a.active+ix%1440,1u);
  if(blockIdx.x)return;`)
 }
 if(packet){

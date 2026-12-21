@@ -1,7 +1,7 @@
 'use strict'
 const fs=require('node:fs'),{home}=require('./cycle.cjs'),{json}=require('../format.cjs')
 function optional(type,work){
- try{return work()}catch(e){console.error('[output failed]',type,e.message);return false}
+ try{return work()}catch(e){console.error('[output failed]',type,e.message);throw e}
 }
 function record(k,id,data){
  if(process.env.FLY_NO_HISTORY==='1')return

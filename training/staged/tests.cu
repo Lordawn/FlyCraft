@@ -1,4 +1,4 @@
-// Isolated check: actual pregnancy and lay, two founders, child enters an empty slot.
+
 KERNEL(fieldFixture){
  if(threadIdx.x)return;
  if(a.founders!=2){a.world->failed=553;return;}
@@ -48,26 +48,7 @@ KERNEL(tests){
  a.paired=1;impact(a,0,51);CHECK(b.hp==60&&s.blockedHits==1,108)
  fuel(a,1,11);CHECK(!b.hunger,109)
  a.paired=0;b.hurt=0;
- m.nev=b.nev=0;Cell& pile=a.cells[cell(0,0)];pile.loose[Rock]=4;m.energy=72;
- CHECK(plan(a,m,KILN,100)&&m.due==160,110)
- for(U t=100;t<=160;t++){m.signal[KILN]=t%4==0?1.:0.;m.read[KILN]=5*t;work(a,0,t);}
- CHECK(m.anchorCount==16,710)
- m.signal[KILN]=0;
- CHECK(m.tool.type==KILN&&fabs(m.energy-60)<1e-8&&!pile.loose[Rock],111)
- m.job=INSTALL;m.target=cell(0,0)+1;m.version=0;CHECK(finish(a,m,200),112)
- pile.loose[Timber]=3;pile.loose[Mineral]=1;pile.loose[Soil]=1;
- m.job=0;CHECK(plan(a,m,SMELT,210),113)
- CHECK(finish(a,m,240),114)
- grow(a,359);CHECK(!s.copper,115)
- grow(a,360);CHECK(s.copper==1,116)
- m.job=0;CHECK(plan(a,m,UNLOAD,361)&&finish(a,m,371)&&m.hand==Copper,117)
- CHECK(!plan(a,m,CARRY,372,true)&&plan(a,m,PLACE,372)&&finish(a,m,379)&&!m.hand&&pile.loose[Copper]==1,150)
- m.job=0;CHECK(plan(a,m,POTTERY,380)&&finish(a,m,410),118)
- grow(a,490);m.job=0;CHECK(plan(a,m,UNLOAD,491)&&finish(a,m,501)&&m.tool.type==Pot,119)
- m.job=0;CHECK(fits(m.tool,Water),120)
- m.tool.items[Water]=1;CHECK(!fits(m.tool,Food)&&!transferItem(m,m.tool,WITHDRAW),121)
- m.tool=Tool{};pile.loose[Timber]=2;m.job=0;CHECK(plan(a,m,BUCKET,510),122)
- m.hurt=520;CHECK(!work(a,0,511)&&!m.tool.type&&pile.loose[Timber]==2,123)
+ m.nev=b.nev=0;m.energy=72;
  m.hurt=0;m.x=2;b.x=2.8;m.nev=b.nev=0;
  CHECK(coupled(SECRETE,MATING_OPEN)&&coupled(MATING_OPEN,SECRETE)&&!coupled(SECRETE,MATING_CLOSE)&&!coupled(MATING_OPEN,MATING_OPEN),179)
  m.signal[SECRETE]=1;reproductiveSignals(a,0,299);CHECK(m.secretion==11&&!m.openTicks,180)
@@ -108,50 +89,92 @@ KERNEL(tests){
  CHECK(eat(a,0,635)&&m.nev==1&&s.mealRewards==1&&s.handMeals==2,146)
  CHECK(!eat(a,0,670)&&m.nev==1,147)
  m.nev=0;
- m.job=GATE;m.target=cell(2,-1)+1;m.version=0;m.hand=Timber;m.toolID=0;m.angle=0;
- Cell& fence=a.cells[m.target-1];fence.fence=1;
- CHECK(finish(a,m,610)&&fence.lock==627,135)
- CHECK(!plan(a,m,OPEN,626)&&plan(a,m,OPEN,627),136)
- CHECK(finish(a,m,631)&&fence.gate==2,137)
- m.job=0;Tool& bucket=a.cells[cell(2,1)].station;bucket.type=BUCKET;bucket.uid=800;
- Cell& pool=a.cells[cell(3,0)];pool.natural=0;
- CHECK(plan(a,m,WATER,700)&&finish(a,m,711)&&bucket.items[Water]==1&&emptyHand(m),138)
- CHECK(plan(a,m,WITHDRAW,716)&&finish(a,m,723)&&m.hand==Water,139)
- CHECK(!plan(a,m,WITHDRAW,724,true)&&plan(a,m,PLACE,724)&&finish(a,m,729),153)
- m.job=0;m.hand=Seed;
- CHECK(plan(a,m,SOW,730)&&finish(a,m,743),140)
- Cell& soil=a.cells[cell(m.x,m.z)];
- CHECK(soil.crop==1243&&plan(a,m,CARRY,744)&&finish(a,m,747)&&m.hand==Water&&plan(a,m,IRRIGATE,748)&&finish(a,m,759),141)
- CHECK(soil.crop==921&&soil.irrigated&&emptyHand(m),142)
- grow(a,921);CHECK(soil.fruit>=3&&soil.fruit<=5&&soil.farm,143)
- // A filled pot remains one held object. Recheck crop and source on commit.
- m.job=0;bucket.items[Water]=1;
- CHECK(portable(bucket),154)
- bucket.type=Pot;
- CHECK(plan(a,m,CARRY,930)&&finish(a,m,939)&&m.tool.uid==800&&!bucket.type&&!m.hand,155)
- CHECK(!plan(a,m,WATER,940,true)&&m.tool.items[Water]==1,156)
- CHECK(!plan(a,m,WITHDRAW,952,true)&&!plan(a,m,CARRY,952,true),157)
- Cell& bed=a.cells[cell(1,0)];bed.crop=1400;bed.irrigated=bed.wet=0;
- CHECK(plan(a,m,IRRIGATE,953),158)
- bed.irrigated=1;
- CHECK(!finish(a,m,964)&&m.tool.items[Water]==1,159)
- bed.irrigated=0;
- CHECK(plan(a,m,IRRIGATE,965)&&finish(a,m,976)&&bed.irrigated&&m.tool.items[Water]==0,160)
- CHECK(plan(a,m,WATER,977)&&finish(a,m,988),164)
- CHECK(plan(a,m,PLACE,989)&&finish(a,m,989)&&emptyHand(m),161)
- Tool& placed=a.cells[m.target-1].station;
- CHECK(placed.uid==800&&placed.items[Water]==1&&placed.type==Pot,162)
- placed.items[Water]=0;placed.items[Seed]=4;
- CHECK(portable(placed)&&!fits(placed,Water),163)
- m.tool=Tool{};m.tool.type=BUCKET;m.tool.uid=901;m.job=0;
- CHECK(plan(a,m,WATER,990)&&finish(a,m,1001)&&pool.natural>0&&m.tool.whole&&bucketLoad(m)==1.,165)
- CHECK(!plan(a,m,WATER,1002,true)&&fits(m.tool,Water)==false,166)
- m.x=-2;m.z=-2;m.y=1.64;
- Cell& field=a.cells[cell(-1,-2)];field.crop=1300;field.wet=0;
- CHECK(plan(a,m,PLACE,1003)&&finish(a,m,1015)&&!m.tool.whole&&!volume(m.tool)&&!a.cells[cell(-2,-2)].natural,167)
- CHECK(field.wet&&field.crop==1110,168)
- CHECK(plan(a,m,WATER,1016)&&finish(a,m,1027)&&m.tool.whole&&a.cells[cell(-2,-2)].natural==1.,169)
- CHECK(!field.wet&&field.crop==1276,170)
+
+ {
+  for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
+   Cell& r=a.cells[cell(x,z)];r=Cell{};r.height=r.natural=1.;
+  }
+  m=Body{};m.energy=m.hp=100;m.y=1.64;
+  U k=cell(0,0);Cell& tile=a.cells[k];BuildPlan p={};
+  tile.loose[Rock]=2;
+  CHECK(!plan(a,m,KILN,100)&&!plan(a,m,COLLECT,100),801)
+  CHECK(plan(a,m,CARRY,100)&&finish(a,m,106)&&m.hand==Rock,850)
+  CHECK(plan(a,m,COLLECT,107)&&m.op==MAKE_CHISEL&&m.due==131,851)
+  m.hand=Board;CHECK(!finish(a,m,131)&&!tile.package.type&&tile.loose[Rock]==1,852)
+  m.hand=Rock;
+  CHECK(finish(a,m,131)&&tile.package.type==Chisel&&tile.loose[Rock]==1&&emptyHand(m),802)
+  CHECK(!finish(a,m,131)&&plan(a,m,CARRY,132)&&finish(a,m,140)&&m.tool.type==Chisel,803)
+  tile.loose[Rock]=0;
+  tile.node=Rock;tile.placed=1;tile.height=2;
+  CHECK(plan(a,m,COLLECT,141)&&m.op==CARVE&&finish(a,m,190)&&tile.slab&&tile.rim==15,804)
+  for(U j=0;j<5;j++){Cell& c=a.cells[k+j];c.slab=1;c.height=1.5;}
+  Cell& sixth=a.cells[k+5];sixth.height=2;
+  CHECK(!surface(a,k+5,p,true,true),805)
+  for(U j=0;j<4;j++)a.cells[k+j].part=Board;
+  CHECK(resolve(a,k,p)&&p.recipe==BUCKET&&p.count==2,806)
+  CHECK(!surface(a,k,p,false,true),807)
+  m.tool=Tool{};m.job=0;
+  CHECK(plan(a,m,COLLECT,200)&&b.job==0,808)
+  CHECK(busy(a,b,k)&&commitUnit(a,m)&&m.unit==1&&tile.part==BUCKET,809)
+  CHECK(commitUnit(a,m)&&!commitUnit(a,m)&&a.cells[k+2].part==BUCKET,810)
+  m.job=0;
+  for(U j=0;j<5;j++){a.cells[k+j]=Cell{};a.cells[k+j].height=a.cells[k+j].natural=1;}
+  for(U j=0;j<4;j++){Cell& c=a.cells[k+(j%2)+64*(j/2)];c.slab=1;c.part=Board;c.height=1.5;}
+  CHECK(resolve(a,k,p)&&p.recipe==CHEST&&p.count==1,811)
+  tile.part=a.cells[k+1].part=Rod;a.cells[k+64].part=a.cells[k+65].part=Rock;
+  CHECK(resolve(a,k,p)&&p.recipe==Axe,812)
+  a.cells[k+1].part=Rock;a.cells[k+65].part=Rod;
+  CHECK(resolve(a,k,p)&&p.recipe==Pickaxe,813)
+  for(U j=0;j<4;j++){Cell& c=a.cells[k+j+1];c.slab=1;c.height=1.5;if(j>0)c.part=j==1?0:Board;}
+  CHECK(!resolve(a,k,p),814)
+  for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
+   Cell& r=a.cells[cell(x,z)];r=Cell{};r.height=r.natural=1.;
+  }
+  tile.loose[Timber]=1;
+  CHECK(!plan(a,m,COLLECT,280)&&plan(a,m,CARRY,281)&&finish(a,m,290)&&m.hand==Timber,853)
+  CHECK(plan(a,m,COLLECT,291)&&m.op==RAWBOARD&&m.due==311,854)
+  m.signal[COLLECT]=0;
+  CHECK(!work(a,0,295)&&!m.job&&m.hand==Timber&&!tile.loose[Board],855)
+  CHECK(plan(a,m,COLLECT,300)&&finish(a,m,320)&&tile.loose[Board]==4&&emptyHand(m),815)
+  CHECK(!plan(a,m,COLLECT,321)&&plan(a,m,CARRY,322)&&finish(a,m,329)&&m.hand==Board,856)
+  CHECK(plan(a,m,COLLECT,330)&&m.op==RAWROD&&finish(a,m,350)&&tile.loose[Rod]==2&&tile.loose[Board]==3&&emptyHand(m),816)
+  tile=Cell{};tile.height=tile.natural=1;tile.node=Rock;m.job=0;
+  give(m,Chisel,s);
+  CHECK(plan(a,m,COLLECT,355)&&m.due==385&&finish(a,m,385)&&m.tool.life==23,817)
+  m.swingTool=m.tool.uid;b.hp=100;b.x=.6;b.y=m.y;b.z=0;b.dead=0;b.defend=0;
+  impact(a,0,391);CHECK(b.hp==79&&m.tool.life==22,818)
+  m.swingTool=0;impact(a,0,395);CHECK(b.hp==59&&m.tool.life==22,819)
+  tile=Cell{};tile.height=tile.natural=1;tile.fence=1;m.tool=Tool{};m.hand=Timber;
+  CHECK(plan(a,m,COLLECT,400)&&finish(a,m,421)&&tile.gate==1,820)
+  CHECK(!plan(a,m,COLLECT,422)&&plan(a,m,COLLECT,440)&&finish(a,m,450)&&tile.gate==2,821)
+  tile=Cell{};tile.height=tile.natural=1;Tool& oven=tile.station;oven.type=KILN;oven.uid=900;
+  m.z=-.9;m.angle=3.14159265;m.hand=Mineral;
+  CHECK(plan(a,m,STORE,460)&&finish(a,m,470)&&oven.charge==Mineral,822)
+  m.z=.9;m.angle=0;m.hand=Timber;
+  CHECK(plan(a,m,STORE,471)&&finish(a,m,480)&&oven.fire,823)
+  m.x=-.9;m.z=0;m.angle=1.57079632679;
+  CHECK(plan(a,m,COLLECT,481)&&finish(a,m,511)&&oven.ready==651,824)
+  for(U t=512;t<=630;t++)tickKilns(a,t);
+  CHECK(!oven.product,825)
+  tickKilns(a,631);CHECK(oven.product==Copper,826)
+  m.x=.9;m.angle=-1.57079632679;
+  CHECK(plan(a,m,WITHDRAW,633)&&finish(a,m,640)&&m.hand==Copper,827)
+  tickKilns(a,651);CHECK(!oven.ready&&!s.nf,828)
+  m=Body{};m.energy=m.hp=100;m.y=1.64;tile=Cell{};tile.height=tile.natural=1;
+  m.z=.9;tile.station.type=CHEST;tile.station.uid=101;m.hand=Food;
+  CHECK(plan(a,m,STORE,670)&&finish(a,m,680)&&volume(tile.station)==1,829)
+  CHECK(!plan(a,m,CARRY,690)&&plan(a,m,WITHDRAW,700)&&finish(a,m,710)&&m.hand==Food,830)
+  m.z=0;m.hand=0;tile.station=Tool{};tile.natural=0;give(m,BUCKET,s);
+  CHECK(plan(a,m,COLLECT,720)&&finish(a,m,730)&&m.tool.whole&&bucketLoad(m)==1.,831)
+  CHECK(plan(a,m,COLLECT,731)&&finish(a,m,742)&&!m.tool.whole,832)
+  tile.natural=0;m.tool=Tool{};give(m,Pot,s);
+  CHECK(plan(a,m,COLLECT,760)&&finish(a,m,770)&&volume(m.tool)==1&&!fits(m.tool,Water),833)
+  tile.height=tile.natural=1;tile.crop=1400;
+  CHECK(plan(a,m,COLLECT,780)&&finish(a,m,800)&&tile.crop==1000&&!volume(m.tool),834)
+  m=Body{};m.energy=m.hp=100;m.y=1.64;
+ }
+
+
  // Two true cardinal neighbors create a source. Loose items never plug it.
  for(int i=-4;i<=4;i++)for(int j=-4;j<=4;j++){Cell& p=a.cells[cell(i,j)];p=Cell{};p.natural=p.height=1.;}
  U mid=cell(0,0);Cell& hole=a.cells[mid];hole.vacant=1;
@@ -162,12 +185,12 @@ KERNEL(tests){
  CHECK(!hole.natural&&!a.cells[mid+1].natural&&a.cells[mid+65].natural>0,172)
  m.x=m.z=0;m.y=1.64;m.tool=Tool{};m.hand=Rock;m.job=0;m.energy=72;
  CHECK(plan(a,m,PLACE,1102)&&finish(a,m,1114)&&!hole.natural&&hole.loose[Rock]==1,173)
- m.hand=Soil;
+ m.hand=Soil;m.z=.9;m.angle=0;
  CHECK(plan(a,m,INSTALL,1115)&&finish(a,m,1135)&&hole.natural>0&&hole.node==Soil&&!m.hand,174)
  settleWater(a,mid,1135);CHECK(hole.natural>0,175)
- CHECK(plan(a,m,COLLECT,1136)&&finish(a,m,1151)&&!hole.natural&&!hole.node&&!m.hand&&hole.loose[Soil]==1,176)
- m.hand=0;m.tool.type=BUCKET;m.tool.uid=998;
- CHECK(plan(a,m,WATER,1152)&&finish(a,m,1163)&&!hole.natural&&m.tool.whole,177)
+ m.job=0;CHECK(plan(a,m,DISMANTLE,1136)&&finish(a,m,1151)&&!hole.natural&&!hole.node&&!m.hand&&hole.loose[Soil]==1,176)
+ m.z=0;m.hand=0;m.tool.type=BUCKET;m.tool.uid=998;
+ CHECK(plan(a,m,COLLECT,1152)&&finish(a,m,1163)&&!hole.natural&&m.tool.whole,177)
  CHECK(cardinal(63,0)<0&&cardinal(64,1)<0&&cardinal(0,3)<0,178)
  m.hp=1;m.hunger=100;m.life=0;m.job=0;
  for(U t=1000;t<1004;t++)vital(a,0,t);

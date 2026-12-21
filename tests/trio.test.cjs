@@ -10,7 +10,7 @@ test('Three independent balanced deterministic sex schedules and course budgets'
    assert.equal(x.females.toString(2).replaceAll('0','').length,16)
    seen.add(x.females)
    if(k==='explore'&&round%4===0)assert.equal(x.scene,0)
-   h.push({...x,stats:{actions:new Proxy({},{get:()=>0}),meals:0,matings:0,hatched:0,laid:0}})
+   h.push({...x,goals:Array(9).fill({ok:[],ready:[]}),stats:{actions:new Proxy({},{get:()=>0}),meals:0,matings:0,hatched:0,laid:0}})
   }
   if(plan.targets)assert.deepEqual(plan.names.map((_,j)=>h.filter(x=>x.scene===j).length),plan.targets)
  }

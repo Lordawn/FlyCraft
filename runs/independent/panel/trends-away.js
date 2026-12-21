@@ -2,7 +2,7 @@
 ;(()=>{
 const $=id=>document.getElementById(id),routes=['general','staged','explore'],title=['A · 综合训练','B · 分阶段拾放','C · 自主探索']
 const tab=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
-const presets={'生存':['eat','death','bat','starve'],'拾放':['carry','place'],'进食':['eat','paidMeals','heldMeals'],'繁殖':['pregnancies','lay','born'],'防御':['hit','defend','bat'],'农业':['sow','irrigate','gatherCrop'],'采集与拾取':['gatherTotal','carry','place'],'资源来源':['gatherSoil','gatherStone','gatherOre','gatherTree'],'生产':['gatherWood','gatherStone','kiln','smelt'],'存取':['store','withdraw','water','drink'],'死因':['bat','starve','rabbit','fly'],'强化':['positive','negative'],'自选':[]}
+const presets={'生存':['eat','death','bat','starve'],'拾放':['carry','place'],'进食':['eat','paidMeals','heldEaten'],'繁殖':['pregnancies','lay','born'],'防御':['hit','defend','bat'],'农业':['sow','irrigate','gatherCrop'],'采集与拾取':['gatherTotal','carry','place'],'资源来源':['gatherSoil','gatherStone','gatherOre','gatherTree'],'初级加工':['makeChisel','sawBoard','splitRod','carveTable'],'生产':['placeSurface','assemble','ignite','unload'],'行为链':['pickupMeal','pickupProcess','processPickup','toolCarve'],'农业与制造链':['seedHarvest','fillIrrigate','materialAssembly','assemblyPickup'],'存取':['store','withdraw','fill','pour'],'死因':['bat','starve','rabbit','fly'],'强化':['positive','negative'],'自选':[]}
 const options=['进食','拾放','防御'].map(p=>({segment:0,kind:'executions',smooth:0,axis:0,preset:p,keys:[...presets[p]]}))
 const palette=['#6be8cf','#ffbc62','#aeabff','#ff819f']
 const sum=a=>a.reduce((s,v)=>s+v,0),fmt=v=>v==null?'—':Number(v.toFixed(2)).toLocaleString('zh-CN')
@@ -11,7 +11,7 @@ const get=()=>window.flyTrends?.[routes[tab()]]
 function list(id,entries,value){
  const s=$(id);s.replaceChildren(...Object.entries(entries).map(([k,v])=>new Option(v,k)));s.value=value
 }
-function names(d,o){return o.kind==='executions'?{...d.names,...d.events}:d.names}
+function names(d,o){return o.kind==='executions'?{...d.names,...d.extra,...d.events}:o.kind==='covered'?{...d.names,...d.extra}:d.names}
 function blocks(d,o){return o.segment===2?d.blocks:[d.blocks[1-o.segment]]}
 function series(rows,key,metric,size){
  const raw=rows.map(r=>r.values[metric][key])

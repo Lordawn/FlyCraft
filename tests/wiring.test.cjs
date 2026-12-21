@@ -2,8 +2,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
 const {inputs,actions}=require('../training/config/wiring.json')
 test('sensor addresses are unique, ordered and in bounds',()=>{
- assert.equal(inputs.length,1257)
- assert(inputs.every((x,i)=>Number.isInteger(x)&&x>=0&&x<1312&&(!i||x>inputs[i-1])))
+ assert.equal(inputs.length,1365)
+ assert(inputs.every((x,i)=>Number.isInteger(x)&&x>=0&&x<1440&&(!i||x>inputs[i-1])))
 })
 test('action channels and width budgets match the decoder',()=>{
  assert.equal(actions.length,44)
@@ -27,7 +27,7 @@ test('wiring maps and FP64 buffers agree with the connectome when installed', {
   assert(data.g.w instanceof Float64Array)
   assert.notEqual(data.manifest.maps[0].sha256,data.manifest.maps[1].sha256)
   for(const m of data.manifest.maps){
-   assert.equal(m.inputs,3120)
+   assert.equal(m.inputs,3976)
    assert.equal(m.kc,1440)
    assert(m.outputs<=472)
   }

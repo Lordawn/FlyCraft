@@ -45,7 +45,7 @@ D void provision(Task& a,U f,bool first){
     if(first){U spot=k+(l==1?1:65);Tool& kiln=a.cells[spot].station;kiln.type=KILN;kiln.uid=++s.serial;a.cells[spot].height++;if(v==5&&l==1)kiln.product=a.variant%2?Pot:Copper;}
    }
    if(v>=6){
-    Tool& bin=a.cells[k+1].station;bin.type=v==6?CHEST:Pot;bin.uid=++s.serial;bin.items[Food]=2;a.cells[k+1].height++;b.hand=Food;
+    Tool& bin=a.cells[k+1].station;bin.type=v==6?CHEST:Pot;bin.uid=++s.serial;if(bin.type==CHEST){bin.bin[0]=Food;bin.qty[0]=2;}else bin.items[Food]=2;a.cells[k+1].height++;b.hand=Food;
    }
   }else if(l==3){c.loose[Rock]=4;c.loose[Timber]=4;c.loose[Mineral]=2;c.loose[Soil]=2;}
   else if(first){for(int i=-1;i<=1;i++)for(int z=-1;z<=1;z++)if(i||z){
@@ -84,12 +84,12 @@ KERNEL(setup){
   s.wild=0;s.night=0;
   for(U k=0;k<4096;k++){
    Cell& c=a.cells[k];c=Cell{};c.height=c.natural=1;
-   if(!(k%2)&&!((k/64)%2))c.loose[1+mix(a.seed^k)%10]=1;
+   if(k%8==4&&(k/64)%8==0)c.loose[1+mix(a.seed^k)%10]=1;
   }
   for(U i=0;i<a.qty;i++){
    Body& b=a.body[i];U pos=(i+mix(a.seed)%32)%32;
    b.x=b.ax=R(int(pos%8)*8-28);b.z=b.az=R(int(pos/8)*16-24);b.y=1.64;
-   b.hp=b.previous=b.energy=100.;b.hunger=b.pain=0.;b.gut=.5;
+   if(!a.cells[cell(b.x,b.z)].loose[1+mix(a.seed^cell(b.x,b.z))%10]){s.failed=902;return;}b.hp=b.previous=b.energy=100.;b.hunger=b.pain=0.;b.gut=.5;
   }
   return;
  }

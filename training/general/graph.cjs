@@ -1,5 +1,5 @@
 'use strict'
-// Decode the original graph.
+
 const fs=require('fs'),path=require('path'),z=require('zlib'),assert=require('assert/strict')
 const root=path.resolve(__dirname,'../..')
 const rawSize=139255, size=134178, count=2698236

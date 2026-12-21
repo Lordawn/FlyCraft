@@ -94,7 +94,7 @@ KERNEL(fire){
    const U noise=mix(mix(j^0x708c4b31u)^mix(t+0x6a09e667u)^mix(a.seed^0xc2b2ae35u));
    const R perturbation=.01*((R(noise)+.5)*0x1p-31-1.);
    v=fmax(-1.,v*.935+perturbation);
-   U port=inputs>>18;R prob=port?a.rates[f*1312+(port-1)]:0.;
+   U port=inputs>>18;R prob=port?a.rates[f*1440+(port-1)]:0.;
    if(prob>0.&&R(mix(j^((t-1)*0x9e3779b9u)^a.seed))*0x1p-32<prob*.24)v+=1.1;
    if(v>=1.){
     if(a.learn){
@@ -254,7 +254,8 @@ KERNEL(update){
   down+=__shfl_down_sync(0xffffffff,down,d);
  }
  if(!(tid%32)&&count){
-  if(!atomicExch(&a.body[f].ev[sub].credited,1u)){atomicAdd(&a.flow[f*48+ev.kind].credit,1u);atomicAdd(ev.kind==DEATH?&a.world->negatives:&a.world->positives,1u);}
+  if(ev.operation)atomicAdd(measureOp(a,f,ev.operation)+Writes,count);
+  if(!atomicExch(&a.body[f].ev[sub].credited,1u)){if(ev.operation)atomicAdd(measureOp(a,f,ev.operation)+Credited,1u);atomicAdd(&a.flow[f*48+ev.kind].credit,1u);atomicAdd(ev.kind==DEATH?&a.world->negatives:&a.world->positives,1u);}
   atomicAdd(&a.world->updates,(unsigned long long)count);
   atomicAdd(&a.world->up,(unsigned long long)up);
   atomicAdd(&a.world->down,(unsigned long long)down);

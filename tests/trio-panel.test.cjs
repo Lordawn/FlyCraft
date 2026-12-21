@@ -4,7 +4,7 @@ const root=__dirname+'/../runs/independent/panel/'
 const script=fs.readFileSync(root+'index.html','utf8').split('<script>')[1].split('</script>')[0]
 const routes=['general','staged','explore']
 function panel(trio){
- const nodes={},get=id=>nodes[id]??={selectedIndex:0,add(o){this.value??=o.key},click(){},append(){}}
+ const nodes={},get=id=>nodes[id]??={selectedIndex:0,replaceChildren(...items){this.length=items.length},add(o){this.value??=o.key},click(){},append(){}}
  let download
  const ctx={trio,location:{hash:''},document:{body:{style:{setProperty(){}}},getElementById:get,createElement:()=>get('anchor'),head:{append(){}}},Option:class{constructor(t,k){this.key=k}},Blob,URL:{createObjectURL(b){download=b;return 'blob:test'}},setInterval(){},setTimeout(){}}
  ctx.window=ctx

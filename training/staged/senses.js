@@ -36,25 +36,45 @@ let frameObjects=[]
 function movingGeometry(objects){
  frameObjects=objects
  mobileBins.clear()
+ touchBoxes.clear()
  for(const obj of objects){
-  let mask=0
+  let mask=0,owner=0
   for(const actor of colony){
    const b=actor.body
-   if(obj===actor.mesh||b.hp<=0)continue
+   if(b.hp<=0)continue
+   if(obj===actor.mesh){owner=1<<actor.info.slot;continue}
    const u=obj.position.x-b.x,v=obj.position.z-b.z,d2=u*u+v*v
-   // Away from the boundary squared distance is sufficient for membership.
    if(d2<255.99999999||(d2<=256.00000001&&hypot(u,v)<=16))mask|=1<<actor.info.slot
   }
-  if(!mask)continue
+  if(!(mask|owner))continue
   obj.updateMatrixWorld(true)
   obj.traverseVisible(m=>{
-   if(m.isMesh){
-    const b=bounds(m.matrixWorld,currentRGB(m.material.color))
-    b.mask=mask;indexBlock(b,mobileBins)
-   }
+   if(!m.isMesh)return
+   let viewers=mask
+   if(owner)for(let n=m;n&&n!==obj;n=n.parent)if(n.userData.held){viewers|=owner;break}
+   if(!viewers)return
+   const b=bounds(m.matrixWorld,currentRGB(m.material.color))
+   b.mask=viewers;indexBlock(b,mobileBins)
+   if(!owner&&obj.userData.contactSurface)indexBlock(b,touchBoxes)
   })
  }
 }
+const touchBoxes=new Map()
+// Use the same transformed surface boxes as RGBY. A probe must intersect
+// a surface: range, reachability and recipe validity never drive touch.
+function senseTouch(u,h,v,radius){
+ let depth=0
+ for(let i=round(u-radius);i<=round(u+radius);i++)for(let j=round(v-radius);j<=round(v+radius);j++){
+  const boxes=touchBoxes.get(key(i,j));if(!boxes)continue
+  for(const b of boxes){
+   const d2=Math.max(0,b.x0-u,u-b.x1)**2+Math.max(0,b.y0-h,h-b.y1)**2+Math.max(0,b.z0-v,v-b.z1)**2
+   if(d2<radius*radius)depth=max(depth,1-Math.sqrt(d2)/radius)
+  }
+ }
+ return depth
+}
+
+
 function rayBox(b,ox,oy,oz,ix,iy,iz){
  const a=(b.x0-ox)*ix,c=(b.x1-ox)*ix,d=(b.y0-oy)*iy,e=(b.y1-oy)*iy,f=(b.z0-oz)*iz,g=(b.z1-oz)*iz
  const near=max(.025,min(a,c),min(d,e),min(f,g))
@@ -161,9 +181,9 @@ function climate(objects,day){
    compoundFields.get(name).inject(p.x,p.y+.45,p.z,rate)
   }
   if(mat.hot)heat.inject(p.x,p.y+.8,p.z,.9)
-  if(mat.protein)meatOdor.inject(p.x,p.y+.25,p.z,.32)
-  if(mat.aroma&&!mat.sugar)greenOdor.inject(p.x,p.y+.55,p.z,mat.aroma)
-  if(mat.aroma)aroma.inject(p.x,p.y+.55,p.z,mat.aroma*(obj.userData.portions??1))
+  if(mat.protein)meatOdor.inject(p.x,p.y+.25,p.z,chem.strength.meat*(obj.userData.meatCount??obj.userData.portions??1))
+  if(mat.aroma&&!mat.sugar)greenOdor.inject(p.x,p.y+.55,p.z,chem.strength.crop)
+  if(mat.aroma&&mat.sugar)aroma.inject(p.x,p.y+.55,p.z,.2*chem.strength.fruit*(obj.userData.portions??1))
   if(mat.volatile)(mat.rabbitOdor?rabbitOdor:mat.batOdor?batOdor:vapour).inject(p.x,p.y+.45,p.z,mat.volatile)
   if(mat.frequency)heat.inject(p.x,p.y+.4,p.z,.036)
  }
@@ -189,12 +209,12 @@ function fruitStrength(u,h,v){
  let level=0
  for(const g of looseFruit){
   const f=g.loose,p=f.position
-  level+=f.userData.portions*.48/(1+(p.x-u)**2+(p.y+.55-h)**2+(p.z-v)**2)
+  level+=f.userData.portions*chem.strength.fruit/(1+(p.x-u)**2+(p.y+.55-h)**2+(p.z-v)**2)
  }
  for(const f of fruits){
   const p=f.position
   const d2=(p.x-u)**2+(p.y+.55-h)**2+(p.z-v)**2
-  level+=f.userData.portions*f.userData.surface.aroma/(1+d2)
+  level+=f.userData.portions*chem.strength.fruit/(1+d2)
  }
  return level
 }
@@ -247,6 +267,17 @@ function sense(advanceClimate=true){
   const u=x+dx*forward-dz*side,v=z+dz*forward+dx*side
   const groundY=ground(u,v)
   touch[k]=sat((groundY+.88-y)*5)
+  if(k>=4){
+   // Existing front foot coordinates; downward reach follows the ground contact model.
+   const toe=senseTouch(u,y-.61,v,.10)
+   touch[k]=max(touch[k],toe)
+   contact=max(contact,toe)
+   const flank=senseTouch(x-dz*side+dx*.12,y-.19,z+dx*side+dz*.12,.15)
+   if(flank>0)touch[6+k%2]=1
+   contact=max(contact,flank)
+  }
+
+
   footWave[k]=footSignal(u,v,y<=ground(x,z)+.65?touch[k]:0)
   if(touch[k]&&natural(u,v)===0)water=max(water,touch[k])
  }
@@ -254,57 +285,7 @@ function sense(advanceClimate=true){
   const u=x-dz*sign*1.1,v=z+dx*sign*1.1
   if(ground(u,v)>y||trees.some(t=>abs(u-t.x)<.4&&abs(v-t.z)<.4&&y<t.h))touch[sign<0?6:7]=1
  }
- if(job.cudaVision)return hostContacts(touch,contact,protein,taste,bitter,water,footWave,dx,dz)
- const {humidity,degrees}=microClimate(x,y,z,day)
- temperature=degrees
- const sniff=side=>aromaAt(x-dz*side+dx*.35,y,z+dx*side+dz*.35)
- const leftAroma=sniff(-.38),rightAroma=sniff(.38)
- const noseL=receptor(0,leftAroma.total),noseR=receptor(1,rightAroma.total)
- const sniffV=side=>{
-  const u=x-dz*side+dx*.35,v=z+dx*side+dz*.35
-  return sat((vapour.sample(u,y,v)+batOdor.sample(u,y,v)+rabbitOdor.sample(u,y,v))*8)
- }
- const species=colony?.[activeSlot]?.info.species??0
- const odor=Array(16).fill(0)
- const sniffP=(side,ear)=>{
-  const u=x-dz*side+dx*.35,v=z+dx*side+dz*.35
-  const mix=Array(8).fill(0)
-  addOdor(mix,'fruit',(ear?rightAroma:leftAroma).fruit)
-  addOdor(mix,'leaves',greenOdor.sample(u,y,v)*10)
-  addOdor(mix,'volatile',vapour.sample(u,y,v)*8)
-  addOdor(mix,'bat',batOdor.sample(u,y,v)*8)
-  addOdor(mix,'rabbit',rabbitOdor.sample(u,y,v)*8)
-  addOdor(mix,'meat',meatOdor.sample(u,y,v)*4)
-  for(const [name,field] of compoundFields)addOdor(mix,'compound/'+name,field.sample(u,y,v)*8)
-  const matched=[0,0]
-  chemicalAt(u,y,v,activeSlot,species,mix,matched)
-  for(let j=0;j<8;j++)odor[2*j+ear]=receptor(10+2*j+ear,mix[j]/(1+mix[j]))
-  return matched
- }
- const volatileL=receptor(2,sniffV(-.38)),volatileR=receptor(3,sniffV(.38))
- const pl=sniffP(-.38,0),pr=sniffP(.38,1)
- const malePheromoneL=receptor(4,sat(pl[0])),malePheromoneR=receptor(5,sat(pr[0]))
- const femalePheromoneL=receptor(6,sat(pl[1])),femalePheromoneR=receptor(7,sat(pr[1]))
- const pheromoneL=sat(malePheromoneL+femalePheromoneL),pheromoneR=sat(malePheromoneR+femalePheromoneR)
- const sound=[0,0]
- for(let k=0;k<32;k++){
-  sound[k%2]+=spectrum[k]
-  spectrum[k]=receptor(26+k,sat(Math.sqrt(spectrum[k])))
- }
- const soundL=receptor(8,sat(Math.sqrt(sound[0]))),soundR=receptor(9,sat(Math.sqrt(sound[1])))
- const vibration=(soundL+soundR)/2
- pain=max(pain*.89,sat((previousHp-hp)/12));previousHp=hp
- gut=max(0,gut-dt*.033)
-
- const wing=.5+.5*sin(age*28)*min(1,velocity)
- const mechanics=[sat(vibration),sat(velocity/4),sat(.5+vertical*.35),wing,sat(abs(action?.yaw??0)/3),sat((y-ground(x,z))/3)]
- const eggs=eggSense(court,age)
- return lastSense={...optical,...eggs,condition:healthSense(hp),protein,odor,malePheromoneL,malePheromoneR,femalePheromoneL,femalePheromoneR,pheromoneL,pheromoneR,spectrum,soundL,soundR,volatileL,volatileR,footWave,
-  pheromone:(pheromoneL+pheromoneR)/2,noseL,noseR,scent:(noseL+noseR)/2,volatile:(volatileL+volatileR)/2,
-  contact:sat(contact),touch,mechanics,taste,bitter,water,humidity,pain,
-  warm:sat((temperature-21)/12),cool:sat((21-temperature)/12),load:hasLoad()?1:0,
-  openRemaining:court.openTicks/60,mating:+!!court.locked,working:+!!pack.job,
-  workProgress:pack.job?.steps?sat(pack.job.done/pack.job.steps):0,gut,hunger:hunger/100,fatigue:1-energy/100}
+ return hostContacts(touch,contact,protein,taste,bitter,water,footWave,dx,dz)
 }
 function senseHud(){
  const s=lastSense
@@ -354,7 +335,6 @@ function odorHud(){
  map.fillStyle='white';map.strokeStyle='#122328';map.fill();map.stroke();map.restore()
 }
 
-// Shared space, separate receptor histories. x/z positions never enter neural commands.
 const scentPuffs=[],impactWaves=[]
 let receptorState={slow:[],previous:[]},lastEmission=-Infinity
 function groundPulse(u,v,power,h=ground(u,v)){
@@ -368,33 +348,11 @@ function advanceSources(){
  lastEmission=age
  if(colony)for(const p of colony){
   const b=p.body
-  if(b.hp>0&&b.court.secretion>0)scentPuffs.push({sex:p.info.sex,species:p.info.species??0,owner:p.info.slot,u:b.x,v:b.z,h:b.y,t:age})
+  if(b.hp>0&&b.court.secretion>0)scentPuffs.push({sex:p.info.sex,species:p.info.species??0,owner:p.info.slot,generation:b.generation,power:p.signature.secretion,u:b.x,v:b.z,h:b.y,t:age})
  }
 }
 // Stable synthetic receptor profiles, independent of world RNG and discovery order.
-const odorProfiles=new Map()
-function odorProfile(key){
- if(!odorProfiles.has(key)){
-  let seed=2166136261
-  for(const ch of 'odor-v1/3068/'+key)seed=Math.imul(seed^ch.codePointAt(0),16777619)
-  const profile=Array.from({length:8},()=>{
-   seed=(seed+0x9e3779b9)|0
-   let z=Math.imul(seed^(seed>>>16),0x21f0aaad)
-   z=Math.imul(z^(z>>>15),0x735a2d97)
-   return .02+(((z^(z>>>15))>>>0)/4294967296)**3
-  })
-  const total=profile.reduce((a,b)=>a+b)
-  const normalized=profile.map(v=>v/total)
-  if(normalized.filter(v=>v>.05).length<2 && Math.max(...normalized)>.95)throw Error('Degenerate odor '+key)
-  odorProfiles.set(key,Object.freeze(normalized))
- }
- return odorProfiles.get(key)
-}
-function addOdor(mix,key,amount){
- if(amount<=0)return
- const profile=odorProfile(key)
- for(let j=0;j<8;j++)mix[j]+=amount*profile[j]
-}
+const odorProfile=chem.profile
 function eggSense(state,now){
  const gravid=state.gravid?1:0
  const eggMaturity=gravid?sat((now-(state.eggSince??now))/3):0
@@ -406,19 +364,17 @@ function pheromoneKey(species,sex){
 function chemicalAt(u,h,v,owner,species=0,mix=null,matched=null){
  let density=0
  for(const p of scentPuffs){
-  if(p.owner===owner)continue
+  const own=p.owner===owner&&p.generation===colony[owner].body.generation
   const t=age-p.t,spread=.35+.55*t
   const drift=.52/.11*(cos(.11*p.t)-cos(.11*age))
   const d2=(u-p.u-drift)**2+(v-p.v)**2+(h-p.h)**2
   if(d2>=14*spread)continue
-  const amount=.09*Math.exp(-d2/(2*spread)-t*.95)/(spread**1.5)
-  if((p.species??0)===species){
+  const amount=.09*p.power*Math.exp(-d2/(2*spread)-t*.95)/(spread**1.5)
+  if(!own&&(p.species??0)===species){
    density+=amount
    if(matched&&(p.sex==='M'||p.sex==='F'))matched[p.sex==='F'?1:0]+=amount
   }
-  if(job.cudaVision){
-   if(amount>0)mix.push(amount,...odorProfile(pheromoneKey(p.species??0,p.sex??'unknown')))
-  }else if(mix)addOdor(mix,pheromoneKey(p.species??0,p.sex??'unknown'),amount)
+  if(amount>0)chem.add(mix,odorProfile(pheromoneKey(p.species??0,p.sex??'unknown')),amount)
  }
  return sat(density)
 }

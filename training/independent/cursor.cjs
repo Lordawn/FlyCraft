@@ -17,6 +17,6 @@ function store(out,k,row,plans){
 }
 function courseState(row){
  const {scene,level,tier,skills,free,stats:{actions,gathered,mealRewards,meals,matings,hatched,laid}}=row
- return {scene,level,tier,skills,free,stats:{actions,gathered,mealRewards,meals,matings,hatched,laid}}
+ return {goals:row.goals,theme:row.theme,skillGoal:row.skillGoal,skillChains:row.skillChains,scene,level,tier,skills,free,stats:{operations:row.stats.operations,products:row.stats.products,actions,gathered,mealRewards,meals,matings,hatched,laid}}
 }
 module.exports={load,store,courseState}

@@ -60,7 +60,7 @@ D void social(Task& a,U t,int forced=-1){
    emit(a,k,MATING_STEP,p.openAnchor,p.openStart);
   }
   if((forced<0?drawBP(a,t,female,male,steps):U(forced))<chanceBP(steps)){
-   s.matings++;b.eggOffset=0;b.bank=(b.bank+1)%3;
+   lifeTrace(a,female)[9]=1;s.matings++;b.eggOffset=0;b.bank=(b.bank+1)%3;
    b.carrying={now,male,b.generation,m.generation,a.field?0u:6u*__popc(a.females&((1u<<female)-1u))+2*b.bank,0};
    if(a.field)b.child=inheritLife(a,b,m,now);
    for(U r=0;r<2;r++){
@@ -73,7 +73,7 @@ D void social(Task& a,U t,int forced=-1){
  for(U i=0;i<a.qty;i++){
   Body& b=a.body[i];if(b.locked!=1)b.steps=b.partner=b.locked=0;
   if(!(a.field?b.pedigree.sex:((a.females>>i)&1u)))continue;
-  // Hatch first: a second lay may fall exactly on the previous hatch tick.
+
   for(U slot=0;slot<3;slot++)if(b.egg[slot].hatch&&now>=b.egg[slot].hatch){
    Egg& e=b.egg[slot];s.hatched++;
    if(e.gen==b.generation)emit(a,i,HATCH,0,now,-int(e.bank+1));
@@ -82,6 +82,7 @@ D void social(Task& a,U t,int forced=-1){
   }
   Cell& c=a.cells[cell(b.x,b.z)];
   if(b.carrying.start&&now+b.eggOffset>=b.carrying.start+60&&b.signal[LAY]&&!b.dead&&!b.job&&t>=b.hurt&&!b.signal[HIT]&&!b.impact&&t+12>=b.swing&&c.natural>.3&&!c.fence&&!c.node&&!c.station.type&&b.y-c.height<2.2){
+   if(lifeTrace(a,i)[9]){measureOp(a,i,127)[8]++;lifeTrace(a,i)[9]=0;}
    U anchor=b.read[LAY];emit(a,i,LAY,anchor,now,int(b.carrying.bank+1));
    if(a.field){
     Field& f=*a.field;if(f.waiting>=128){s.failed=552;return;}
@@ -110,7 +111,7 @@ KERNEL(sense){
  U f=threadIdx.x;
  if(!f)a.world->np=0;
  if(f>=a.qty)return;
- Body& b=a.body[f];R* r=a.rates+1312*f;
+ Body& b=a.body[f];R* r=a.rates+1440*f;
  if(b.dead||a.scene==9)return;
 
  b.gut=r[88];b.pain=r[86];b.previous=b.hp;
@@ -126,6 +127,7 @@ D bool eat(Task& a,U f,U t){
   eatFruit(s,a.cells[p]);
  }else{
   // Loose food and meat require a completed CARRY before EAT.
+  if((b.hand==Food||b.hand==Meat)&&lifeTrace(a,f)[1]==b.hand){measureOp(a,f,127)[0]++;lifeTrace(a,f)[1]=0;}
   if(b.hand==Food){b.hand=0;s.handMeals++;s.heldEaten[f]++;}
   else if(b.hand==Meat){b.hand=0;s.handMeals++;s.heldEaten[f]++;meat=true;}
   else return false;
@@ -186,14 +188,14 @@ D void actOne(Task& a,U f,U t){
  if(work(a,f,t))return;
  if(b.impact&&t>=b.impact)impact(a,f,t);
  if(b.signal[HIT]&&t>=b.swing&&b.energy>=4){
-  a.flow[f*48+HIT].started++;b.swing=t+17;b.impact=t+4;b.hitAnchor=b.read[HIT];s.combat+=4;b.energy-=4;
+  measureOp(a,f,39)[Chosen]++;measureOp(a,f,39)[StartJobs]++;a.flow[f*48+HIT].started++;b.swing=t+17;b.impact=t+4;b.swingTool=b.tool.type==Chisel?b.tool.uid:0;b.hitAnchor=b.read[HIT];s.combat+=4;b.energy-=4;
  }
  if(!eat(a,f,t)&&t>=b.cool&&t>=b.hurt&&!b.locked&&!b.impact){
   U tasks[32],n=0;
   for(U i=6;i<=37;i++)if(b.signal[i]&&i!=8&&!(i>=9&&i<=12)){
    U j=n++;while(j&&b.signal[tasks[j-1]]<b.signal[i]){tasks[j]=tasks[j-1];--j;}tasks[j]=i;
   }
-  for(U j=0;j<n&&t>=b.cool;j++)if(plan(a,b,tasks[j],t))break;
+  if(n&&t>=b.cool)plan(a,b,tasks[0],t);
  }
  if(!work(a,f,t)&&!moved)move(a,f,t);
 }

@@ -2,13 +2,13 @@
 // on CUDA. This scene has no policy, no independent physics and no renderer.
 for(const name of ['fruit','leaves','volatile','bat','rabbit','meat',...new Set(slots.flatMap(p=>['M','F'].map(sex=>pheromoneKey(p.species,sex))))]){
  const v=odorProfile(name)
- if(v.length!==8||!v.every(x=>Number.isFinite(x)&&x>0)||Math.abs(v.reduce((a,b)=>a+b)-1)>1e-12)throw Error('Invalid distributed odor profile '+name)
+ if(v.length!==64||!v.every(x=>Number.isFinite(x)&&x>=0)||Math.abs(Math.hypot(...v)-1)>1e-12)throw Error('Invalid distributed odor profile '+name)
 }
 startPopulation(slots,false,slots.length)
 const slotsN=slots.length
 
-const frameRates=new Float64Array(1312*slotsN)
-const activePorts=new Uint8Array(1312)
+const frameRates=new Float64Array(1440*slotsN)
+const activePorts=new Uint8Array(1440)
 const band=acoustics.range(null,'training')
 const bandUses=Array(10).fill(0)
 let voiced=0,multiTone=0
@@ -28,22 +28,49 @@ function forget(view,k){
 function terrainChange(a,j,changed){
  const v=terrainView[a[j]],c=v.c,h=a[j+1],nat=a[j+2],tree=a[j+3],wet=!!a[j+4],node=a[j+5],fruitN=a[j+6],farm=a[j+7],meat=a[j+8],crop=a[j+9],irrigated=a[j+10],cleared=a[j+11],stack=a[j+12],fence=a[j+13],gate=a[j+14],station=a[j+15],lit=a[j+16],product=a[j+17],storedWater=a[j+18]
  const mask=a[j+19]
+ const state=a.subarray(j+22,j+43),[slab,rim,part,qty,pack,fire,charge,progress]=state
+ materialSources(a[j],c,mask,node,wet,state,lit,tree)
+ const signature=[h,...state,station,lit,product,storedWater].join('/')
+ if(signature!==v.extraSig){
+  v.extraSig=signature;forget(v,'extra')
+  if(slab||pack||station||state[20]){
+   const o=v.extra=new T.Group();o.userData.surface={};o.userData.contactSurface=true;o.position.set(c.x,h,c.z);scene.add(o)
+   if(slab){
+    box(o,0,-.25,0,1,.48,1,0x89929e)
+    for(const [bit,dx,dz] of [[1,1,0],[2,-1,0],[4,0,1],[8,0,-1]])if(rim&bit)box(o,dx*.465,.025,dz*.465,dx?.07:1,.09,dz?.07:1,0xc8d0ce)
+    if(part)craftIcon(o,part,0,.02,0,.67,qty||1)
+   }
+   if(pack)craftIcon(o,pack,.13,.08,.08,.48,1)
+   if(state[20])box(o,0,.015,0,.95,.035,.12,0xe1d5ab)
+   if(station===28)for(let s=0;s<4;s++){
+    const u=[0,.28,0,-.28][s],w=[-.28,0,.28,0][s]
+    box(o,u,.04,w,.29,.07,.29,0x4d321d)
+    if(state[8+s*2])craftIcon(o,state[8+s*2],u,.1,w,.24,state[9+s*2])
+   }
+   if(station===26){
+    for(const [dx,dz,color,id] of [[0,-1,0x738998,charge],[1,0,0x84bf98,product],[0,1,0x9f6635,fire?2:0],[-1,0,lit?0xff7330:0x272326,0]]){
+     box(o,dx*.41,-.09,dz*.41,.23,.23,.23,color)
+     if(id)craftIcon(o,id,dx*.39,.03,dz*.39,.28,1)
+    }
+    if(progress)box(o,0,.07,0,.13,.05+progress*.002,.13,0xff9942)
+   }
+  }
+ }
 
- if((v.mask||0)!==mask||v.loose&&v.loose.position.y!==h){
-  forget(v,'loose');v.mask=mask
+ const stacks=state.subarray(16,20).join(",");if(v.stacks!==stacks||(v.mask||0)!==mask||v.loose&&v.loose.position.y!==h){
+  forget(v,'loose');v.mask=mask;v.stacks=stacks
   if(mask){
-   v.loose=new T.Group();v.loose.userData.surface={};v.loose.position.set(c.x,h,c.z);scene.add(v.loose)
-   const colors=[0,0x82878c,0x98552b,0x835735,0xab7456,0xd48a54,0xfcb043,0xa03529,0x4295ea,0xe8d694,0xbc7b38]
-   for(let i=1;i<=10;i++)if(mask&(1<<i))box(v.loose,(i%3-1)*.26,.12,(Math.floor(i/3)-1)*.22,.21,.22,.2,colors[i])
+   v.loose=new T.Group();v.loose.userData.surface={};v.loose.userData.contactSurface=true;v.loose.position.set(c.x,h,c.z);scene.add(v.loose)
+   for(let i=1;i<=13;i++)if(mask&(1<<i))craftIcon(v.loose,i,(i%3-1)*.26,0,(Math.floor(i/3)-1)*.22,.22,({1:state[17],2:state[16],12:state[18],13:state[19]})[i]||1)
   }
  }
  if(v.loose){
   const meta=v.loose.userData
-  meta.portions=a[j+20]
+  meta.portions=a[j+20];meta.meatCount=a[j+21]
   meta.surface=Object.assign({},a[j+20]?{sugar:1,aroma:.48}:{},a[j+21]?{protein:1}:{})
  }
  if(a[j+20])looseFruit.add(v);else looseFruit.delete(v)
- const surface=h-(node||station?1:0)
+ const surface=h-(slab?.5:node||station?1:0)
  c.height=h;c.wet=wet;c.soil=nat>.3;c.waterTerrain=nat
  if(!tree&&v.tree){trees.splice(trees.indexOf(v.tree),1);v.tree=null;v.treeRemoved=true}
  const shade=nat===0?0x40c8ce:wet?0x439568:nat<=.3?0xf6d58e:0x8ac953
@@ -101,6 +128,8 @@ function terrainChange(a,j,changed){
   try{fitGate(c)}finally{pack=prior}
   changed.add(c)
  }
+ if(c.fence)c.fence.userData.contactSurface=true;
+ if(v.object&&station)v.object.userData.contactSurface=true;
  if(c.gate){c.gate.open=gate===2;c.gate.leaf.rotation.y=gate===2?-PI/2:0}
 }
 function encode(a){
@@ -129,12 +158,21 @@ function encode(a){
   if(tones.length>1)multiTone++
   for(const tone of tones)bandUses[band.centers.indexOf(tone.hz)]++
   mesh.scale.setScalar(.54+.46*min(1,max(0,a[p+21]*dt)/15))
-  syncHeld(mesh,heldKinds[a[p+42]],heldKinds[a[p+43]],a[p+44])
+  const held=a[p+42]
+  if(b.hp>0){
+   actor.signature=job.field?identityOdor(a[p+46],a[p+47],a[p+48],a[p+49]):identityOdor(actor.info.slot)
+   actor.heldOdor=({2:'wood',3:'soil',4:'ore',6:'fruit',7:'meat',9:'seed',12:'board',13:'rod'})[held]
+  }
+  syncHeld(mesh,heldKinds[held]||(held?'crafted'+held:''),heldKinds[a[p+43]],a[p+44])
+  if(held>=12&&held<=18){
+   const o=mesh.children.find(n=>n.userData.held)
+   if(o&&!o.userData.crafted){craftIcon(o,held,0,0,0,.88,1);o.userData.crafted=true}
+  }
   let wingIndex=0
   for(const part of mesh.children)if(part.isGroup&&!part.userData.held)part.rotation.z=(wingIndex++?1:-1)*(.32+.51*min(1,b.velocity)*sin(age*28))
   mesh.userData.surface.vibration=b.hp>0&&!b.pack.job?.07*min(1,(abs(b.velocity)+abs(b.vertical))*.6+b.action.lift):0
   bodyShape(mesh,b.court,age);mesh.position.set(b.x,b.y,b.z);mesh.rotation.y=-b.angle
-  p+=job.field?47:45
+  p+=job.field?50:45
  }
  for(const m of animals){
   m.x=a[p];m.z=a[p+1];m.dir=a[p+3];m.health=a[p+5]
@@ -145,9 +183,9 @@ function encode(a){
  }
  eventsSeen+=np
  for(let j=0;j<np;j++,p+=6)impactWaves.push({u:a[p],v:a[p+1],power:a[p+2],h:a[p+3],t:a[p+4]*dt,solid:!!a[p+5]})
- if((a.length-p)%22)throw Error('Truncated sensory geometry')
+ if((a.length-p)%43)throw Error('Truncated sensory geometry')
  const changed=new Set()
- for(;p<a.length;p+=22){terrainChange(a,p,changed);if(job.cudaVision&&frameTick>1)refreshColumn(terrainView[a[p]].c)}
+ for(;p<a.length;p+=43){terrainChange(a,p,changed);if(job.cudaVision&&frameTick>1)refreshColumn(terrainView[a[p]].c)}
  for(const c of changed)rebuildFence(c)
  for(const v of growing){
   const done=sat(1-(v.due-frameTick)*(v.wet?3:1)/500)
@@ -165,10 +203,24 @@ function encode(a){
   const s=sense(first);first=false;const epoch=actor.body.generation;saveBody()
   if(job.keepHistory)actor.body.generation=epoch
   if(!job.cudaVision&&(s.condition.length!==4||s.spectrum.length!==32||(!job.cudaVision&&(!s.eye||s.eye.length!==864))||s.odor.length!==16||s.touch.length!==8||s.footWave.length!==6))throw Error('Incomplete sense packet')
-  const r=frameRates.subarray(1312*i,1312*i+1312)
+  const r=frameRates.subarray(1440*i,1440*i+1440)
   if(!job.cudaVision)encodeRates(s,r);liveSamples++
-  if(!job.cudaVision)for(let j=0;j<1312;j++)if(r[j])activePorts[j]=1
+  if(!job.cudaVision)for(let j=0;j<1440;j++)if(r[j])activePorts[j]=1
  }
  return job.cudaVision?visionPacket():frameRates
 }
-return {encode,get fixedTable(){return fixedTable},get tick(){return frameTick},summary:()=>({version:'senses-1',frames:frameTick,voiced,multiTone,bandUses,liveSamples,eventsSeen,activePorts:Array.from(activePorts.keys()).filter(j=>activePorts[j])})}
+return {encode,get fixedTable(){return fixedTable},get tick(){return frameTick},summary:()=>({version:'V7-R12',frames:frameTick,voiced,multiTone,bandUses,liveSamples,eventsSeen,activePorts:Array.from(activePorts.keys()).filter(j=>activePorts[j])})}
+function craftIcon(o,i,x,y,z,size,n){
+ const color=[0,0x82878c,0x98552b,0x835735,0xab7456,0xd48a54,0xfcb043,0xa03529,0x4295ea,0xe8d694,0xbc7b38,0xb5542f,0xe0a456,0xae7628][i]||0x909ba6
+ const part=(u,h,v,w,l,d,col)=>box(o,x+u*size,y+h*size,z+v*size,w*size,l*size,d*size,col)
+ if(i>=14&&i<=18){
+  if(i===14){part(0,.44,0,.25,.88,.25,0x767f90);part(0,.93,0,.4,.15,.3,0xc9d5da)}
+  else {part(0,.46,0,.14,.92,.14,0x875434);const axe=i===15||i===17;part(axe?.2:0,.88,0,axe?.56:1,axe?.48:.21,.22,i>=17?0xeb874a:0x8f9fab)}
+ }else if(i===26||i===27||i===28||i===11){
+  part(0,.38,0,.9,.76,.9,i===26?0x505861:i===11?0xc6643c:0xbe8139)
+  part(0,.78,0,.68,.05,.68,i===28?0xedc078:0x271814)
+ }else{
+  const stick=i===13||i===10,plank=i===12
+  for(let j=0;j<Math.min(4,n);j++)part(0,(j+.5)*(plank?.19:stick?.21:.53),0,stick?.18:.94,plank?.16:stick?.18:.49,stick?1:plank?.63:.82,color)
+ }
+}

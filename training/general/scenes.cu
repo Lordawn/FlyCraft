@@ -33,24 +33,29 @@ D void provision(Task& a,U f,bool first){
    if(l>=3){Cell& w=a.cells[k+4];w.natural=w.height=0;}
    if(l==4){a.cells[k-1].node=Timber;a.cells[k-1].height++;a.cells[k-64].node=Timber;a.cells[k-64].height++;}
   }
-  if(l==1)b.hand=Water;
+  if(l==1){give(b,Pot,s);b.tool.items[Water]=1;}
   if((l==2||l==3)&&first){Tool& bucket=a.cells[k+1].station;bucket.type=(f+a.variant)%2?Pot:BUCKET;bucket.uid=++s.serial;a.cells[k+1].height++;if(l==2)bucket.items[Water]=bucket.type==Pot?1:3;}
  }
  if(j==3&&first){
-  if(l<=2){
-   if(v==0)c.loose[Rock]=l==1?5:4;
-   if(v==1||v==2)c.loose[Timber]=l==1?5:4;
-   if(v>=3&&v<=5){
-    c.loose[Timber]=3;c.loose[Mineral]=2;c.loose[Soil]=2;
-    if(first){U spot=k+(l==1?1:65);Tool& kiln=a.cells[spot].station;kiln.type=KILN;kiln.uid=++s.serial;a.cells[spot].height++;if(v==5&&l==1)kiln.product=a.variant%2?Pot:Copper;}
+  if(l==1){b.hand=v%3==0?Rock:v%3==1?Timber:Board;}
+  else if(l==2)c.loose[v%3==0?Rock:v%3==1?Timber:Board]=3;
+  else if(l==3){
+   Cell& near=a.cells[k+1];
+   if(v<2){near.node=Rock;near.placed=1;near.height++;give(b,Chisel,s);}
+   else if(v<4){
+    Cell& second=a.cells[k+2];near.slab=second.slab=1;
+    near.height+=.5;second.height+=.5;refreshRim(a,k+1);refreshRim(a,k+2);
+    second.part=Board;b.hand=Board;
+   }else{
+    Tool& vat=near.station;vat.type=v==7?CHEST:KILN;vat.uid=++s.serial;near.height++;
+    if(v==4)b.hand=Mineral;
+    if(v==5){vat.charge=Soil;b.hand=Timber;}
+    if(v==6){vat.fire=1;vat.charge=Mineral;}
+    if(v==7){vat.bin[0]=Food;vat.qty[0]=2;b.hand=Food;}
    }
-   if(v>=6){
-    Tool& bin=a.cells[k+1].station;bin.type=v==6?CHEST:Pot;bin.uid=++s.serial;bin.items[Food]=2;a.cells[k+1].height++;b.hand=Food;
-   }
-  }else if(l==3){c.loose[Rock]=4;c.loose[Timber]=4;c.loose[Mineral]=2;c.loose[Soil]=2;}
-  else if(first){for(int i=-1;i<=1;i++)for(int z=-1;z<=1;z++)if(i||z){
+  }else for(int i=-1;i<=1;i++)for(int z=-1;z<=1;z++)if(i||z){
    Cell& p=a.cells[k+i+64*z];p.node=i<0?Timber:z==0?Mineral:Rock;p.height++;
-  }}
+  }
  }
  if(j==4&&first){
   if(l<4)c.loose[Timber]=4;

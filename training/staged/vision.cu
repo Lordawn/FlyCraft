@@ -2,9 +2,10 @@ KERNEL(rays){
  U f=blockIdx.y,index=blockIdx.x*blockDim.x+threadIdx.x;
  if(index>=288)return;
  U side=index/144,row=(index%144)/16,col=index%16;
- R *packet=a.packet,*p=packet+4244+198*f,*out=a.rates+1312*f;
+ R *packet=a.packet,*p=packet+4244+198*f,*out=a.rates+1440*f;
  if(index<160)out[index<96?index:index+864]=packet[4244+198*a.qty+160*f+index];
  if(a.body[f].dead){
+  if(index<128)out[1312+index]=0.;
   out[96+3*index]=out[97+3*index]=out[98+3*index]=out[1024+index]=0;return;
  }
  R *dir=p+6+3*(side*32+16*(row%2)+col);
@@ -44,7 +45,7 @@ KERNEL(rays){
 }
 KERNEL(eyeChannels){
  U f=threadIdx.x;if(f>=a.qty||a.body[f].dead)return;
- R* out=a.rates+1312*f;
+ R* out=a.rates+1440*f;
  R light=0.,flow=0.,floorSense=0.;
  for(U side=0;side<2;side++){
   R red=0.,contrast=0.,occlusion=0.;
@@ -60,5 +61,5 @@ KERNEL(eyeChannels){
 }
 KERNEL(activeInputs){
  U i=blockIdx.x*T+threadIdx.x;
- if(i<a.qty*1312&&a.rates[i]!=0.)atomicOr(a.active+i%1312,1u);
+ if(i<a.qty*1440&&a.rates[i]!=0.)atomicOr(a.active+i%1440,1u);
 }

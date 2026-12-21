@@ -1,4 +1,4 @@
-// Persistent transport grids. The storage boundary is Float32Array, while
+
 // the stencil, sampling, receptors and the connectome compute in FP64.
 constexpr U PL=4225,VOL=50700;
 D R* envInput(Task a){return a.packet+4244+358*a.qty;}
@@ -18,7 +18,7 @@ KERNEL(injectSources){
  // Sources sharing a grid cell are applied in original scene traversal order.
  if(!threadIdx.x&&!blockIdx.x){
   for(U i=0;i<U(data[4]);i++){
-   R* record=data+4231+74*a.qty+80+2*i;
+   R* record=data+4231+74*a.qty+416+2*i;
    U k=U(record[0]);x[k]=float(fmin(4.,R(x[k])+record[1]));
   }
  }
@@ -41,15 +41,15 @@ D R airValue(float* x,U n,R u,R h,R v){
  return q;
 }
 D R respond(Task& a,U f,U i,R raw,R* p){
- R* r=a.recHistory+f*117;
- bool fresh=r[116]!=p[0];
- R base=fresh?0.:r[i],change=raw-(fresh?raw:r[58+i]);
- r[i]=base+.075*(raw-base);r[58+i]=raw;
- return sat((raw-.35*base+.18*change)*(1.+p[16+i]));
+ R* r=a.recHistory+f*149;
+ bool fresh=r[148]!=p[0];
+ R base=fresh?0.:r[i],change=raw-(fresh?raw:r[74+i]);
+ r[i]=base+.075*(raw-base);r[74+i]=raw;
+ return sat((raw-.35*base+.18*change)*(1.+p[16+(i)]));
 }
 KERNEL(chemoAudio){
  U f=threadIdx.x;if(f>=a.qty||a.body[f].dead)return;
- R* data=envInput(a),*p=data+4231+f*74,*out=a.rates+f*1312;
+ R* data=envInput(a),*p=data+4231+f*74,*out=a.rates+f*1440;
  float* grid=a.air+U(data[3])*8*VOL;
  Body& b=a.body[f];R day=a.packet[0];
  R humidity=sat(.23+.14*(1.-day)+airValue(grid,2,b.x,b.y,b.z)*1.25);
@@ -57,26 +57,20 @@ KERNEL(chemoAudio){
  out[14]=sat((temp-21.)/12.);out[15]=sat((21.-temp)/12.);out[85]=humidity*.25;
  stateFeedback(b,a.world->tick,out);
  R* profiles=data+4231+74*a.qty;
+ // The host vector contains sparse individual, pheromone and compound contributions.
+
  for(U side=0;side<2;side++){
   R u=p[1+2*side],v=p[2+2*side],h=b.y;
-  R leaf=airValue(grid,4,u,h,v);
-  R fruit=fmax(0.,airValue(grid,0,u,h,v)-leaf)*2+p[5+side];
-  R amounts[6]={fruit/(1.+fruit),leaf*10,airValue(grid,1,u,h,v)*8,airValue(grid,5,u,h,v)*8,airValue(grid,6,u,h,v)*8,airValue(grid,7,u,h,v)*4};
-  R low=0.,high=0.;
-  for(U j=0;j<8;j++){
-   R sum=0.;
-   for(U k=0;k<6;k++)if(amounts[k]>0.)sum+=amounts[k]*profiles[k*8+j];
-   for(U t=0;t<U(p[8+side*2]);t++){
-    R* c=data+U(p[7+side*2])+9*t;
-    sum+=c[0]*c[1+j];
-   }
-   U r=2*j+side;
-   R odor=respond(a,f,10+r,sum/(1.+sum),p);out[966+r]=odor*.35;
-   if(j<4)low+=odor;else high+=odor;
+  R* extra=data+U(p[7+2*side]);
+  R amounts[6]={airValue(grid,0,u,h,v)+p[5+side],airValue(grid,4,u,h,v),airValue(grid,1,u,h,v),airValue(grid,5,u,h,v),airValue(grid,6,u,h,v),airValue(grid,7,u,h,v)};
+  for(U j=0;j<64;j++){
+   R sum=extra[j];
+   for(U k=0;k<6;k++)sum+=amounts[k]*profiles[k*64+j];
+   out[1312+2*j+side]=.35*(sum/(1.+sum));
   }
-  out[69+side]=.35*low/4.;out[92+side]=.3*high/4.;
  }
- out[6]=(out[69]+out[70])/2;out[7]=(out[92]+out[93])/2;
+
+
  R spectrum[32]={},sum[2]={};
  for(U i=0;i<U(p[12]);i++){
   R* sound=data+U(p[11])+5*i;
@@ -91,9 +85,9 @@ KERNEL(chemoAudio){
  }
  for(U k=0;k<32;k++){
   sum[k%2]+=spectrum[k];
-  out[U(profiles[48+k])]=respond(a,f,26+k,sat(sqrt(spectrum[k])),p);
+  out[U(profiles[384+k])]=respond(a,f,26+k,sat(sqrt(spectrum[k])),p);
  }
  out[79]=respond(a,f,8,sat(sqrt(sum[0])),p);
  out[95]=respond(a,f,9,sat(sqrt(sum[1])),p);
- a.recHistory[117*f+116]=p[0];
+ a.recHistory[149*f+148]=p[0];
 }

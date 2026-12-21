@@ -16,7 +16,7 @@ test('100 rounds with four balanced worlds per route',()=>{
    }
    if(k==='explore')for(const scene of [0,10,11])assert(plan.some(j=>j.scene===scene))
    const j=plan[0]
-   h.push({...j,stats:{actions:new Proxy({},{get:()=>0}),meals:0,matings:0,hatched:0,laid:0},free:{dead:0,fed:0,held:0,bat:0},skills:plan.find(x=>![0,10,11].includes(x.scene))?.scene})
+   h.push({...j,goals:Array(9).fill({ok:[],ready:[]}),skillGoal:{ok:[],ready:[]},skillChains:0,stats:{actions:new Proxy({},{get:()=>0}),meals:0,matings:0,hatched:0,laid:0},free:{members:plan.find(x=>x.slot===0)?.ids.map(id=>({id,held:0,fed:0})),dead:0,fed:0,held:0,bat:0},skills:plan.find(x=>![0,10,11].includes(x.scene))?.scene})
   }
   if(k==='general')assert.deepEqual(totals.slice(0,9),[25,11,10,12,7,11,6,3,15].map(n=>4*n))
  }
