@@ -19,9 +19,10 @@ struct Nest{Life child;U due;R x,z;};
 struct Field{Life log[20000];Nest eggs[128];U widths[32][C],total,waiting,blocked,alive;};
 struct Body{
  Life pedigree,child;
- R x,z,y,angle,speed,vy,energy,hp,hunger,hydration,gut,pain,previous,vocal[20],ax,az,ay,aa;
+ R x,z,y,angle,speed,vy,energy,hp,hunger,gut,pain,previous,vocal[20],ax,az,ay,aa;
  R trace[C],slow[26],prev[26],signal[C];
  U width[C],count[C],read[C],last[48],hand,generation,life,dead,foe,lastDamage,hurt,impact,hitAnchor,swing,cool,rest,defend,defendAnchor,defendTime;
+ U maintainUntil,anchors[64],anchorCount;
  U gather,job,due,start,target,version,item,toolID,jobAnchor;
  R paid;
  Tool tool;
@@ -37,7 +38,7 @@ struct World{
  U injected,tick,z,work,spikes,events,randomID,serial,failed,night,wild,foodID;
  unsigned long long updates,up,down,fired;
  R credit,healed,fuel,rations,labor,combat,flight;
- U pickedFood[32],heldEaten[32],gathered[43],count[48],death[6],kills[6],drops[6],meals,meatMeals,seedDrops,farm,ripe,wet,grass,raids,retorts;
+ U cancelled[32*48],pickedFood[32],heldEaten[32],gathered[43],count[48],death[6],kills[6],drops[6],meals,meatMeals,seedDrops,farm,ripe,wet,grass,raids,retorts;
  U handMeals,hungryReady,hungryIntent,emptyEat,foodWait,foodResponses,mealRewards;
  U started,interrupted,invalid,denied,blockedHits,contacts,matings,laid,hatched,lost,eggStarved,revived,copper,pots,signals,anchors,positives,negatives;
  U flood[4096],crops[4096],nc,fixtures[4096],nf;
@@ -54,7 +55,7 @@ struct Task{
  U *xOffset,*xOut,*xBit,*xReady;
  ChangeList* changes;Cell* before;
  float *air;R *recHistory;R *packet,*staticTable;EyeHit *hits;U *eyeGen,*active;
- Field* field;U founders,scene,level,variant,females;Funnel* flow;U* spikesTotal;U qty,e,n,words,seed,nfixed,all,learn,side,paired;
+ Field* field;U founders,scene,level,variant,females;Funnel* flow;U* recent;U* spikesTotal;U qty,e,n,words,seed,nfixed,all,learn,side,paired;
  U *xr,*xs,*lastFire;R *xw;B *isKC;
  U *row,*src,*out,*index,*dst,*offset,*bits,*stamp,*work,*spikes,*until,*hist,*top,*fixed,*voice;
  unsigned short* port;

@@ -2,8 +2,8 @@ const {actions,pools,assign,graph,proxy}=require('./maps.cjs')
 const {rng}=require('../../scripts/assignment.cjs')
 const {bytes,hash}=require('../format.cjs')
 const assert=require('assert/strict'),fs=require('fs'),zlib=require('zlib'),path=require('path')
-const version='general-1-compact-v1'
-const keys=actions.map(r=>r.key)
+const version='general-1-compact-state-v2'
+const keys=actions.map(r=>r[2])
 async function prepare(cfg){
  const g=await graph(),pool=pools(g),n=g.port.length,e=g.w.length,q=cfg.count
  assert.equal(n,134178);assert.equal(e,2698236)
@@ -18,10 +18,10 @@ async function prepare(cfg){
  const records=[],maps=[]
  g.channelBySlot=[];g.individual=[];g.initial=[]
  for(let f=0;f<q;f++){
-  const off=f*n,record=assign(g,pool,cfg.offset+f,cfg.seed),{readout,input,memory,key}=record
+  const off=f*n,record=assign(g,pool,cfg.offset+f,cfg.slotSeeds?.[f]??cfg.seed,true),{readout,input,memory,key}=record
   const ch=channel.subarray(off,off+n),random=rng(key+'gains')
   for(const [p,ids] of Object.entries(input))for(const u of ids)port[off+u]=Number(p)
-  const local=Object.fromEntries(actions.slice(0,42).map(r=>[r.slot,readout[r.key]]))
+  const local=Object.fromEntries(actions.slice(0,42).map(r=>[r[1],readout[r[2]]]))
   g.individual.push(local);g.channelBySlot.push(ch);g.initial.push(g.w)
   for(let i=0;i<42;i++)for(const u of readout[keys[i]])ch[u]=i+1
   const vlist=[...readout.bandSelect,...readout.bandLevel]
@@ -76,12 +76,12 @@ async function prepare(cfg){
   assert.equal(compete,(actors.length-20)*40)
   const raw=Buffer.from(JSON.stringify(record))
   records.push(raw)
-  maps.push({slot:f,id:record.id,sha256:hash(raw),inputs:3092,outputs:actors.length,kc:kc.size,kcEdges,memoryEdges,maskedPositive,maskedNegative,couplingEdges:record.coupling.length,naturalVoiceInhibition:negative,addedVoiceInhibition:0,crossInhibition:compete,extraEdges:cursor-begin})
+  maps.push({wiringV3:require('../functional-allocation.cjs').audit(g,record),slot:f,id:record.id,sha256:hash(raw),inputs:3120,outputs:actors.length,kc:kc.size,kcEdges,memoryEdges,maskedPositive,maskedNegative,couplingEdges:record.coupling.length,naturalVoiceInhibition:negative,addedVoiceInhibition:0,crossInhibition:compete,extraEdges:cursor-begin})
  }
  xr[n*q]=cursor
  const decay=Float64Array.from({length:410},(_,i)=>i>=210?Math.exp(-(i-210)/65):i<10?Math.exp(-(i-1)/3):Math.exp(-(i-10)/35))
  const parts=[g.incoming,g.src,g.row,g.edgeIndex,dst,offset,port,Uint32Array.of(0),new Uint8Array(n),channel,voice,Uint32Array.of(cursor),xr,xs.subarray(0,cursor),xw.subarray(0,cursor),isKC,decay,g.w]
- const manifest={version,neuronsLayout:"native-nonisolated-v1",noiseHalfRange:.01,proxy,seed:cfg.seed,offset:cfg.offset,original:e,neurons:n,maps,components:parts.map(a=>hash(bytes(a)))}
+ const manifest={version,neuronsLayout:"native-nonisolated-v1",noiseHalfRange:.01,proxy,seed:cfg.seed,offset:cfg.offset,original:e,neurons:n,...(cfg.slotSeeds?{slotSeeds:cfg.slotSeeds}:{}),maps,components:parts.map(a=>hash(bytes(a)))}
  return {g,e,words:offset[n],fixed:1,parts,manifest,records}
 }
 function saveMaps(data,d){

@@ -43,7 +43,7 @@ D void birth(Task& a,U f,bool first){
   }
   b.y=a.cells[cell(b.x,b.z)].height+1.65;b.angle=rnd(s)*6.283185307179586;
  }
- b.ax=b.x;b.az=b.z;b.energy=72;b.hp=b.previous=100;b.hydration=.78;b.hunger=a.paired?0.:32.;
+ b.ax=b.x;b.az=b.z;b.energy=72;b.hp=b.previous=100;b.hunger=a.paired?0.:32.;
 }
 KERNEL(init){
  World& s=*a.world;U i=threadIdx.x;
@@ -63,15 +63,37 @@ KERNEL(init){
   }
  }
  __syncthreads();
- for(U j=i;j<a.n;j+=T)if(a.channel[j])atomicAdd(&a.body[j/N].width[a.channel[j]],1u);
+ for(U j=i;j<a.n;j+=T)if(a.channel[j] && a.channel[j]<C)atomicAdd(&a.body[j/N].width[a.channel[j]],1u);
  __syncthreads();
  if(a.field&&i<a.founders){
   if(!i)a.field->total=a.field->alive=a.founders;
   for(U c=0;c<C;c++)a.field->widths[i][c]=a.body[i].width[c];
  }
 }
-// Individual completions in this round, including revivals.
+D void stateFeedback(Body& b,U tick,R* out){
+ out[87]=0.;
+ out[17]=sat(R(b.openTicks)/60.);
+ out[19]=b.locked==1?1.:0.;
+ out[21]=b.job?1.:0.;
+ out[23]=b.job&&b.due>b.start?sat((R(tick)-b.start)/(b.due-b.start)):0.;
+}
+D R rollingScale(Task& a,U f,U kind,U* prior){
+ if(kind==DEATH)return 1.;
+ // Count tenths so an exact 30% share never rounds below the cutoff.
+ U total=240,n=0;
+ for(U j=HIT;j<=MATING_STEP;j++){
+  if(j==DEATH||j==CONTACT||j==LIFT||j==REVERSE||j==DESCEND||j==REST||j==DRINK)continue;
+  U v=(prior[f*48+j]+a.flow[f*48+j].completed)*(j==MATING_STEP?1u:10u);
+  if(j==kind)n=v;
+  total+=v;
+ }
+ if(10*n>=3*total)return 0.;
+ R x=8.*n/total;
+ R u=fmin(1.,R(3*total-10*n)/total);
+ return 2.*u*u*(3.-2.*u)/(1.+x*x*x);
+}
 D R personalScale(Task& a,U f,U kind){
+ if(a.recent)return rollingScale(a,f,kind,a.recent);
  if(kind==DEATH)return 1.;
  U n=a.flow[f*48+kind].completed;
  R span=kind==MATING_STEP?120.:12.;

@@ -8,13 +8,13 @@ const bands=['#bdfa85','#7ce7ff','#ffc17d','#e0aaff']
 function captureBody(){
  return {court,pack,x,z,y,angle,energy,distance,meals,rest,trail,signal,status,dug,planted,carried,
   seeds,drops,wetPlanted,hp,hunger,hurt,hits,foe,wins,retaliate,strikeUntil,lastDamage,impact,
-  lifeTicks,gut,hydration,pain,previousHp,lastSense,receptorState,temperature,retina,prior,velocity,vertical,action}
+  lifeTicks,gut,pain,previousHp,lastSense,receptorState,temperature,retina,prior,velocity,vertical,action}
 }
 function useBody(i){
  activeSlot=i
  ;({court,pack,x,z,y,angle,energy,distance,meals,rest,trail,signal,status,dug,planted,carried,
   seeds,drops,wetPlanted,hp,hunger,hurt,hits,foe,wins,retaliate,strikeUntil,lastDamage,impact,
-  lifeTicks,gut,hydration,pain,previousHp,lastSense,receptorState,temperature,retina,prior,velocity,vertical,action}=colony[i].body)
+  lifeTicks,gut,pain,previousHp,lastSense,receptorState,temperature,retina,prior,velocity,vertical,action}=colony[i].body)
 }
 function saveBody(){colony[activeSlot].body=captureBody()}
 function makeIndividual(info,u,v,mesh){
@@ -135,10 +135,11 @@ async function populationStep(){
  })
  useBody(focusSlot)
  for(const p of colony)p.mesh.visible=p.info.slot!==focusSlot&&p.body.hp>0
+ const previousPairs=pendingPairs
  const {brains,births,possible,eggs,carrying,costs,links}=await neural(samples)
  eggList=eggs;pendingPairs=links;breeding+=costs.length/2
  contactTicks+=links.length+costs.length/2
- longestContact=max(longestContact,costs.length?40:0,...links.map(l=>l.steps))
+ longestContact=max(longestContact,...costs.map(i=>1+(previousPairs.find(l=>l.ms===i||l.fs===i)?.steps||0)),...links.map(l=>l.steps))
  for(const e of eggs)if(!eggMeshes.has(e.id)){
   const m=box(scene,e.x,ground(e.x,e.z)+.15,e.z,.28,.3,.23,0xffe7a2)
   m.userData.surface={};eggMeshes.set(e.id,m)
@@ -190,7 +191,7 @@ function populationHud(){
  const living=colony.filter(q=>q.body.hp>0)
  const female=living.filter(q=>q.info.sex==='F').length
  const male=living.length-female
- const stage=court.gravid?'携卵':age-p.info.born*dt<15?'幼体':court.locked?'接触 '+(pendingPairs.find(l=>l.ms===focusSlot||l.fs===focusSlot)?.steps||0)+'/40':(court.openTicks?'交配开放':'成年')+(court.secretion?' · 分泌信息素':'')
+ const stage=court.gravid?'携卵':age-p.info.born*dt<15?'幼体':court.locked?'接触 '+(pendingPairs.find(l=>l.ms===focusSlot||l.fs===focusSlot)?.steps||0)+' 步':(court.openTicks?'交配开放':'成年')+(court.secretion?' · 分泌信息素':'')
  const counts=bands.map((_,k)=>'ABCD'[k]+living.filter(l=>l.info.species===k).length).join(' ')
  $('pairing').textContent=(popLimit>24?counts:'♀ '+female+' ♂ '+male)+' · '+stage+' · 卵 '+eggList.length+' · 受精 '+breeding
  $('pairing').title='野果产出 '+foodLedger.wild+' · 农田产出 '+farmProduced+' · 围栏 '+fences.size

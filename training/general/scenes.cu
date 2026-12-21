@@ -69,10 +69,12 @@ D void provision(Task& a,U f,bool first){
  }
  if(j==7){
   b.hp=b.previous=R(45+mix(f+a.seed)%56);b.hunger=R(mix(f^a.seed)%80);
-  if(first&&(l==1||(l==2&&f<16)||(l==3&&f<8))){
-   U i=l==1?f:34+f%16;
+  // For the rolling curriculum rotate the starting positions exposed to bats.
+  U slot=(a.recent&&a.qty==32)?(f+8*(a.variant%4))%32:f;
+  if(first&&(l==1||(l==2&&slot<16)||(l==3&&slot<8))){
+   U i=l==1?f:34+slot%16;
    Mob& m=s.mobs[i];m.x=b.x+(l==3?2.5:1.);m.z=b.z;m.y=1.4;
-   if(l==3&&f<8){Mob& second=s.mobs[42+f];second.x=b.x-2.;second.z=b.z;second.y=1.4;}
+   if(l==3&&slot<8){Mob& second=s.mobs[42+slot];second.x=b.x-2.;second.z=b.z;second.y=1.4;}
   }
  }
 }

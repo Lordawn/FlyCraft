@@ -15,7 +15,7 @@ const names=['none',...io.names.map(k=>io.actionNames[k]??k),'contact','mating',
 const columns='output intent opportunity ready both started interrupted invalid completed credit injury exhausted killed denied'.split(' ')
 
 function shaSet(w){const cache=new Map();return w.map(x=>{if(!cache.has(x))cache.set(x,hash(bytes(x)));return cache.get(x)})}
-function funnel(data,flow,spikes,count){
+function funnel(data,flow,spikes,count,cancelled){
  const {g}=data,n=g.port.length
  const totals={},individual=[]
  for(let i=0;i<count;i++){
@@ -35,7 +35,7 @@ function funnel(data,flow,spikes,count){
     for(const u of sources)out.upstream+=spikes.readUInt32LE((i*n+u)*4)
    }
    assert.ok(out.ready<=out.opportunity&&out.both<=out.ready&&out.both<=out.intent)
-   assert.equal(out.interrupted,out.injury+out.exhausted+out.killed)
+   out.cancelled=cancelled[48*i+c];assert.equal(out.interrupted,out.injury+out.exhausted+out.killed+out.cancelled)
    for(const [field,v] of Object.entries(out))tot[field]=(tot[field]||0)+v
   }
   individual.push(row)
@@ -47,7 +47,7 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
  const {g,e,words,fixed,parts}=data,q=cfg.count
  if(job.field)assert.ok(job.frozen&&!job.scene&&!job.paired&&!job.waterRevision)
  const input=sceneInput(q,job.scene===8&&job.level===5?{...job,scene:0}:job),learning=!job.frozen
- const header=Uint32Array.of(q,e,words,job.seed,fixed,1,+learning,job.seconds*20,1,1,64,+job.paired,job.scene,job.level,job.variant,job.females??0xaaaaaaaa)
+ const header=Uint32Array.of(q,e,words,job.seed,fixed,1,+learning,job.seconds*20,1,1,job.recent?0x80000040:64,+job.paired,job.scene,job.level,job.variant,job.females??0xaaaaaaaa)
  const sampler=test?null:require('./sample.cjs').createSampler(job.field?32:q,{...job,cudaVision:true})
  const connection=job.resident
  if(connection)assert.ok(!test&&!job.field&&connection.audit===!!job.audit)
@@ -93,6 +93,10 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
   const structure=require('../structure.cjs')
   const wiring=w===data.g.initial&&job.frozen?null:data.structure
   proc.stdin.write(structure.pack(wiring,q))
+  if(job.recent){
+   assert(learning&&job.recent instanceof Uint32Array&&job.recent.length===48*q)
+   proc.stdin.write(bytes(job.recent))
+  }
   const ready=await line()
   if(test){assert.equal(ready,'GPU rules passed');assert.equal((await exit)[0],0);return}
   assert.equal(ready,'READY')
@@ -129,13 +133,14 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
   if(learning){
    const times=await fill(Buffer.alloc(q*g.port.length*4))
    const buds=await fill(Buffer.alloc(q*structure.cap*24))
-   data.structure=structure.advance(data,wiring,spikes,times,buds,job.round)
+   data.structure=structure.advance(data,wiring,spikes,times,buds,job.round,job.seconds)
   }
   const next=[]
   for(let i=0;i<q;i++){
    const v=connection?new Float64Array(new SharedArrayBuffer(8*e)):new Float64Array(e)
    await fill(bytes(v))
    if(!learning)assert.ok(bytes(w[i]).equals(bytes(v)),'Frozen weight drift')
+   if(connection&&learning&&job.onSlot)job.onSlot(i,v)
    next.push(v)
   }
   if(connection){
@@ -153,7 +158,8 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
    require('./field.cjs').validate(s,q)
    return {stats:s,inputHash:hash(bytes(input))}
   }
-  const {totals,individual}=funnel(data,flow,spikes,q)
+  const {totals,individual}=funnel(data,flow,spikes,q,s.cancelled)
+  assert.equal(totals.drink.intent+totals.drink.credit+totals.drink.completed,0)
   assert.equal(s.meals,s.actions.eat)
   assert.equal(s.meals,totals.eat.completed)
   assert.ok(totals.eat.credit<=s.mealRewards&&s.mealRewards<=s.meals)
@@ -179,4 +185,4 @@ async function native(data,cfg,w,job,progress=()=>{},test=false){
  }finally{if(!connection&&proc.exitCode===null)proc.kill();activeEngine=null}
 }
 
-module.exports={native,prepare,saveMaps,cfgFor,version,shaSet}
+module.exports={names,native,prepare,saveMaps,cfgFor,version,shaSet}

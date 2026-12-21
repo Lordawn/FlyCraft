@@ -3,7 +3,7 @@ const fs=require('fs'),path=require('path'),net=require('net'),assert=require('a
 const {atomic,json}=require('../training/format.cjs')
 const root=path.resolve(__dirname,'../runs/training'),out=path.join(root,'behaviors')
 const names={
- carry:'拾取',place:'放下',eat:'进食',collect:'采集',harvest:'收获',sow:'播种',water:'取水',irrigate:'浇灌',drink:'饮水',
+ carry:'拾取',place:'放下',eat:'进食',collect:'采集',harvest:'收获',sow:'播种',water:'取水',irrigate:'浇灌',drink:'预留 41',
  secrete:'分泌信息素',matingOpen:'开放交配',matingClose:'关闭交配',contact:'接触参与',matingStep:'交配参与步',mating:'受孕参与',lay:'产卵',hatch:'孵化归因',
  hit:'攻击命中',defend:'防御生效',death:'死亡',dig:'挖土',stone:'采石',ore:'采矿',wood:'收木',chop:'砍树',dismantle:'拆除',store:'存入',withdraw:'取出',smelt:'冶炼',pottery:'烧陶',unload:'出炉',kiln:'制作炉子',bucket:'制作木桶',chest:'制作木箱',fence:'制作栅栏',install:'安装',gate:'改装门',open:'开门',close:'关门',buildFence:'架栅栏',left:'左转',right:'右转',wing:'振翅',lift:'升力',reverse:'后退',descend:'下降',rest:'休息'
 }

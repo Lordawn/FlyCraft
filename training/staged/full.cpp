@@ -55,6 +55,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  readExact(&a.qty,4);readExact(&a.e,4);readExact(&a.words,4);readExact(&a.seed,4);readExact(&a.nfixed,4);
  readExact(&a.all,4);readExact(&a.learn,4);readExact(&ticks,4);readExact(&exportW,4);readExact(&fused,4);readExact(&a.side,4);readExact(&a.paired,4);
  readExact(&a.scene,4);readExact(&a.level,4);readExact(&a.variant,4);readExact(&a.females,4);
+ bool rolling=(a.side==0x80000040u);if(rolling)a.side=64;
  if(a.side!=64||a.qty>32||a.all!=1)fail("Unsupported grid size");
  U q=a.qty,e=a.e,n=a.n=q*N;
  bool fixture=argc==2&&std::string(argv[1])=="--field-fixture";
@@ -70,7 +71,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  a.xr=checked<U>(n+1);a.xs=checked<U>(nx);a.xw=checked<R>(nx);a.isKC=checked<B>(n);a.lastFire=mem<U>(states);
  a.decay=mem<R>(410,true);a.base=mem<R>(e,true);a.w=mem<R>(q*e);
  for(U i=0;i<q;i++){std::vector<R> ww(e);readExact(ww.data(),e*8);call("cuMemcpyHtoD_v2",(D)(a.w+i*e),ww.data(),size_t(e)*8);std::vector<R> back(e);download(back.data(),a.w+i*e,e);if(memcmp(ww.data(),back.data(),size_t(e)*8))fail("weights");}
- a.flow=mem<Funnel>(cap*48);a.spikesTotal=mem<U>(states);
+ a.flow=mem<Funnel>(cap*48);a.recent=rolling?mem<U>(cap*48):nullptr;a.spikesTotal=mem<U>(states);
  a.bits=mem<U>(cap*a.words);a.stamp=mem<U>((states+31)/32);a.work=mem<U>((states+31)/32);a.spikes=mem<U>(states);
  a.until=mem<U>(states);a.hist=mem<U>(size_t(states)*H);a.top=mem<U>(states);
  a.v=mem<R>(states);a.rates=mem<R>(cap*1312);a.score=mem<R>(q*e);a.edges=mem<U>(q*e);
@@ -105,6 +106,10 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  std::vector<Bud> buds(GROW*q);
  std::vector<U> heads(n);
  readExact(buds.data(),buds.size()*sizeof(Bud));
+ if(rolling){
+  std::vector<U> prior(q*48);readExact(prior.data(),prior.size()*4);
+  call("cuMemcpyHtoD_v2",(D)a.recent,prior.data(),prior.size()*4);
+ }
  for(U j=0;j<buds.size();++j){
   Bud& b=buds[j];if(!b.weight)continue;
   if(!std::isfinite(b.weight)||fabs(b.weight)>.60||b.pre>=N||b.post>=N||b.pre==b.post)fail("structural edge");
@@ -172,7 +177,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  for(U i=0;i<cap;i++){
   const auto& b=bodies[i];
   if(!std::isfinite(b.hp+b.hunger+b.energy+b.x+b.y+b.z)||(b.hp<=0&&!(field&&b.dead&&b.hp==0))||b.hp>100||b.hunger<0||b.hunger>100||b.energy< -1e-6||b.energy>100)fail("vitals");
-  if(a.scene==9&&(b.hp!=100.||b.hunger!=0.||b.energy!=100.||b.dead||b.hydration!=1.))fail("pickup vitals");
+  if(a.scene==9&&(b.hp!=100.||b.hunger!=0.||b.energy!=100.||b.dead))fail("pickup vitals");
   if(b.hand>Post||(b.hand&&b.tool.type))fail("single hand");
   if(a.paired&&(b.hunger!=0||b.x!=b.ax||b.z!=b.az))fail("fixed position");
  }
@@ -201,7 +206,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  }
  U ports[1312];download(ports,a.active,1312);array("activeInputs",ports,1312);
  printf(",\"profile\":{\"changedCellBytes\":%llu,",(unsigned long long)snapshot.cellBytes);printf("\"deviceWait\":%.5f,\"exchange\":%.5f,\"downloadAndPack\":%.5f,\"inputBytes\":%.0f}",deviceWait,exchange,snapshot.packMs,snapshot.inputBytes);
- array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("pickedFood",s.pickedFood,cap);array("heldEaten",s.heldEaten,cap);array("gathered",s.gathered,43);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
+ array("kcByGroup",s.kcByGroup,6);array("actions",s.count,48);array("cancelled",s.cancelled,cap*48);array("pickedFood",s.pickedFood,cap);array("heldEaten",s.heldEaten,cap);array("gathered",s.gathered,43);array("deaths",s.death,6);array("drops",s.drops,6);array("kills",s.kills,6);
  printf("}\n");fflush(sinkPipe);
  static_assert(sizeof(Funnel)==14*4);
  if(!field){
@@ -223,7 +228,7 @@ static int simulate(int argc,char**argv,P ctx,P mod,bool resident){
  call("cuMemcpyHtoD_v2",(D)a.input,next.data(),next.size()*8);
  auto zero=[&](auto p,size_t count){call("cuMemsetD8Async",(D)p,0u,count*sizeof(*p),stream);};
  zero(a.stampRound,states);zero(a.body,q);zero(a.world,1);zero(a.cells,4096);zero(a.before,4096);
- zero(a.hist,size_t(states)*H);zero(a.top,states);zero(a.digest,capacity*4);
+ zero(a.top,states); // Every ring read is bounded by the current spike count.zero(a.digest,capacity*4);
  if(a.xReady)zero(a.xReady,overlayWords*cap);
  zero(a.bits,q*a.words);zero(a.lastFire,states);zero(a.v,states);
  zero(a.until,states);zero(a.spikesTotal,states);zero(a.flow,q*48);

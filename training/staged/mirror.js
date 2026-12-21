@@ -121,7 +121,7 @@ function encode(a){
    }
    b.generation=a[p+16];b.receptorState={slow:[],previous:[]};b.prior=new Float64Array(288);b.retina=Array(864).fill(0)
   }
-  Object.assign(b,{x:a[p],z:a[p+1],y:a[p+2],angle:a[p+3],velocity:a[p+4],vertical:a[p+5],energy:a[p+6],hp:a[p+7],hunger:a[p+8],hydration:a[p+9],gut:a[p+10],pain:a[p+11],previousHp:a[p+12]})
+  Object.assign(b,{x:a[p],z:a[p+1],y:a[p+2],angle:a[p+3],velocity:a[p+4],vertical:a[p+5],energy:a[p+6],hp:a[p+7],hunger:a[p+8],gut:a[p+10],pain:a[p+11],previousHp:a[p+12]})
   b.court.secretion=a[p+13];b.court.gravid=!!a[p+14];b.court.eggSince=(a[p+14]+1-a[p+15])*dt
   b.pack.job=a[p+17];b.pack.handOccupied=!!a[p+18];b.action={yaw:a[p+19],lift:a[p+20]}
   const tones=mesh.userData.surface.tones=b.hp>0?acoustics.emit(band,a.subarray(p+22,p+32),a.subarray(p+32,p+42)):[]

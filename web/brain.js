@@ -314,7 +314,7 @@ function voiceReader(channel){
 const healthPorts=[59,61,62,63]
 const healthCells=[[90341,128462,132553,115351,138204,28629],[127858,26685,109117,78839,44011,55744],[113799,70131,54437,18997,100313,26659],[37730,8659,3165,129026,23465,73496]]
 function sensoryPort(p){
- return p>=65||healthPorts.includes(p)||audioPorts.includes(p)||[6,7,10,11,14,15,32,33,34,37,39].includes(p)
+ return p>=65||healthPorts.includes(p)||audioPorts.includes(p)||[6,7,10,11,14,15,17,19,21,23,32,33,34,37,39].includes(p)
 }
 function assertMotorOnly(neuron,group,effectivePort){
  if(sensoryPort(effectivePort))throw Error('Sensory/readout overlap at neuron '+neuron)
@@ -409,6 +409,19 @@ async function brain({disconnect=false,random=Math.random,seed,graphOnly=false,b
    port[u]=healthPorts[j]-64
   }
  }
+ // Raw-index adapter for the standalone graph. Suppress implicit group aliases.
+ const statePorts=[17,19,21,23]
+ for(let i=0;i<N;i++){
+  const p=port[i]?((64+port[i])&65535):group[i]
+  if(p===87||statePorts.includes(p))port[i]=-64
+ }
+ // Bilateral ascending AN cells with native outgoing edges, in raw graph order.
+ for(const ids of [[1450,2016,2109,2112,2277,2483,2929,2970,3075,3089,3121,3181,3259,3379,3575,3635,3840,4281],[1486,2571,3035,3065,3399,3479,3506,3531,3714,3739,4021,4327,4625,4633,4659,4685,4834,4880]]){
+  for(const [j,u] of ids.entries()){
+   if(channel[u]||row[u]===row[u+1]||port[u]&&port[u]!==65472)throw Error('State input conflict '+u)
+   port[u]=statePorts[j<4?0:j<10?1:j<14?2:3]-64
+  }
+ }
  // Reconstruct the v0.12 assignment solely to validate older files.
  const conditionPort=Uint16Array.from(port,(p,i)=>p?64+p:group[i])
  for(const ids of pheromoneCells)for(const u of ids.slice(8))conditionPort[u]=0
@@ -451,7 +464,8 @@ function encodeRates(s,a){
  for(let k=0;k<6;k++)a[79+k]=s.mechanics?.[k]??s.load
  for(let j=0;j<4;j++)a[healthPorts[j]]=.5*(s.condition?.[j]??0)
  a[85]=(s.humidity??0)*.25;a[86]=s.pain??0
- a[87]=s.thirst??0;a[88]=s.gut??0
+ a[17]=s.openRemaining??0;a[19]=s.mating??0;a[21]=s.working??0;a[23]=s.workProgress??0
+ a[87]=0;a[88]=s.gut??0
  a[89]=(s.malePheromoneL??0)*.42;a[91]=(s.malePheromoneR??0)*.42
  a[92]=(s.volatileL??s.volatile??0)*.3;a[93]=(s.volatileR??s.volatile??0)*.3
  a[90]=(s.femalePheromoneL??0)*.42;a[94]=(s.femalePheromoneR??0)*.42

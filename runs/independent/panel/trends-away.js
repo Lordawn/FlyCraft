@@ -12,7 +12,7 @@ function list(id,entries,value){
  const s=$(id);s.replaceChildren(...Object.entries(entries).map(([k,v])=>new Option(v,k)));s.value=value
 }
 function names(d,o){return o.kind==='executions'?{...d.names,...d.events}:d.names}
-function blocks(d,o){return o.segment===4?d.blocks:[d.blocks[d.blocks.length-1-o.segment]]}
+function blocks(d,o){return o.segment===2?d.blocks:[d.blocks[1-o.segment]]}
 function series(rows,key,metric,size){
  const raw=rows.map(r=>r.values[metric][key])
  return raw.map((_,i)=>sum(raw.slice(Math.max(0,i+1-size),i+1))/Math.min(i+1,size))
@@ -22,29 +22,23 @@ function drawTrend(){
  $('trendTitle').textContent=title[i]+' · 逐轮行为趋势'
  $('trendDownload').disabled=true
  for(const id of ['plot','probe','trendSummary','trendNote','legends'])$(id).replaceChildren()
- if(!d){$('lag').textContent='等待读取本世界数据';return}
- const countB=d.blocks.length,base=(countB-1)*100
- if(o.segment>=countB&&!(o.segment===4&&countB>1))o.segment=0
- const seg=$('segment')
- seg.replaceChildren(...d.blocks.map((_,j)=>new Option((base+1-j*100)+'–'+(base+100-j*100)+' 轮',j)))
- if(countB>1)seg.add(new Option('按批次对齐',4))
- seg.value=String(o.segment)
+ if(!d){$('lag').textContent='等待读取本路线数据';return}
  const all=names(d,o)
  o.keys=o.keys.filter(k=>all[k]);if(!o.keys.length)o.keys=['eat']
  list('kind',d.metricNames,o.kind)
  list('preset',Object.fromEntries(Object.entries(presets).filter(([k,a])=>!a.length||a.some(q=>all[q])).map(([k])=>[k,k])),o.preset)
  list('extra',{'':o.keys.length>=4?'请先移除一项':'选择行为…',...Object.fromEntries(Object.entries(all).filter(([k])=>!o.keys.includes(k)))},'')
  $('extra').disabled=o.keys.length>=4
- for(const id of ['axis','smooth'])$(id).selectedIndex=o[id]
- const rows=blocks(d,o),size=[1,5,10][o.smooth],compare=o.segment===4
- const cur=d.blocks.at(-1).length,done=window.trio?.worlds[i]?.completed
- $('lag').textContent=done>cur+base?'趋势数据更新至第 '+(base+cur)+' 轮，监控已到第 '+done+' 轮。':''
+ for(const id of ['segment','axis','smooth'])$(id).selectedIndex=o[id]
+ const rows=blocks(d,o),size=[1,5,10][o.smooth],compare=o.segment===2
+ const cur=d.blocks[1].length,done=window.trio?.worlds[i]?.completed
+ $('lag').textContent=done>cur+d.base?'趋势数据更新至第 '+(d.base+cur)+' 轮，监控已到第 '+done+' 轮。':''
  o.keys.forEach((k,j)=>{
   const b=document.createElement('button');b.style.setProperty('--series',palette[j]);b.textContent='● '+all[k]+(o.keys.length>1?'  ×':'')
   b.onclick=()=>{if(o.keys.length>1){o.keys.splice(j,1);o.preset='自选';drawTrend()}}
   $('legends').append(b)
  })
- const count=Math.max(...rows.map(r=>r.length)),origin=compare?1:base+1-o.segment*100
+ const count=Math.max(...rows.map(r=>r.length)),origin=compare?1:d.base+1-o.segment*100
  if(!count){$('probe').textContent='当前批次尚无已完成轮次';return}
  $('trendDownload').disabled=false
  const lines=rows.flatMap((block,b)=>o.keys.map((key,j)=>({key,b,color:palette[j],y:series(block,key,o.kind,size)})))
@@ -67,7 +61,7 @@ function drawTrend(){
  for(const l of lines){
   if(!l.y.length)continue
   const pts=l.y.map((v,j)=>X(j)+','+Y(v)).join(' ')
-  svg+='<polyline fill="none" stroke="'+l.color+'" stroke-linejoin="round" stroke-width="2.2" '+(compare&&l.b<rows.length-1?(l.b===2?'opacity=".9" stroke-dasharray="8 3 2 3"':l.b===0?'opacity=".6" stroke-dasharray="2 4"':'opacity=".8" stroke-dasharray="8 4"'):'')+' points="'+pts+'"/>'
+  svg+='<polyline fill="none" stroke="'+l.color+'" stroke-linejoin="round" stroke-width="2.2" '+(compare&&l.b<1?(l.b===5?'opacity=".9" stroke-dasharray="2 2 2 6"':l.b===4?'opacity=".9" stroke-dasharray="4 3"':l.b===3?'opacity=".9" stroke-dasharray="12 5"':l.b===2?'opacity=".9" stroke-dasharray="8 3 2 3"':l.b===0?'opacity=".6" stroke-dasharray="2 4"':'opacity=".8" stroke-dasharray="8 4"'):'')+' points="'+pts+'"/>'
   const last=l.y.length-1
   svg+='<circle cx="'+X(last)+'" cy="'+Y(l.y[last])+'" r="3.5" fill="'+l.color+'"/>'
  }
@@ -90,11 +84,11 @@ function drawTrend(){
   const a=rows[l.b].slice(0,amount),v=a.map(r=>r.values[o.kind][l.key])
   return !v.length?'':'<tr><td>'+all[l.key]+'</td><td>'+a[0].n+'–'+a.at(-1).n+'</td><td>'+fmt(sum(v))+'</td><td>'+fmt(sum(v)/amount)+'</td><td>'+fmt(Math.max(...v))+'</td><td>'+v.filter(Boolean).length+' / '+amount+'</td></tr>'
  }).join('')+'</table>'
- $('trendNote').textContent=(compare?'点线为首批，实线为最新批，虚线为中间批。表格只比较各批前 '+amount+' 轮。':'仅绘制已完成轮次，横轴为实际轮号。')+' 悬停、点按或左右键查看场景与计数。均线按本批已有轮次向前计算。'+(o.kind==='covered'?'覆盖合计为个体轮次。':'')+' 受孕次数按配对计，受孕参与按双方计。运动按意图步，交配开关及分泌按启动次数。'
+ $('trendNote').textContent=(compare?'点线上一批，实线本批。表格只比较两批各自前 '+amount+' 轮。':'仅绘制已完成轮次，横轴为实际轮号。')+' 悬停、点按或左右键查看场景与计数。均线按本批已有轮次向前计算。'+(o.kind==='covered'?'覆盖合计为个体轮次。':'')+' 受孕次数按配对计，受孕参与按双方计。运动按意图步，交配开关及分泌按启动次数。'
 }
 function download(){
- const d=get(),o=selected(),all=names(d,o),lines=['世界,百轮区间,轮次,场景,等级,模拟倍速,指标,行为,原始数值']
- for(const b of blocks(d,o))for(const r of b)for(const k in all)lines.push([title[tab()],r.n>300?'301–400':r.n>200?'201–300':r.n>100?'101–200':'1–100',r.n,r.scene,r.level,r.speed.toFixed(3),d.metricNames[o.kind],all[k],r.values[o.kind][k]].join(','))
+ const d=get(),o=selected(),all=names(d,o),lines=['路线,百轮区间,轮次,场景,等级,模拟倍速,指标,行为,原始数值']
+ for(const b of blocks(d,o))for(const r of b)for(const k in all)lines.push([title[tab()],(Math.ceil(r.n/100)*100-99)+'–'+Math.ceil(r.n/100)*100,r.n,r.scene,r.level,r.speed.toFixed(3),d.metricNames[o.kind],all[k],r.values[o.kind][k]].join(','))
  const a=document.createElement('a');a.download='FlyCraft-'+d.key+'-'+$('segment').value+'-'+o.kind+'.csv'
  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
@@ -105,12 +99,12 @@ $('trends').onchange=e=>{
  if(id==='kind'){o.kind=v;o.preset='自选'}
  else if(id==='extra'){if(v&&o.keys.length<4)o.keys.push(v);o.preset='自选'}
  else if(id==='preset'){o.preset=v;if(presets[v].length)o.keys=[...presets[v]]}
- else o[id]=id==='segment'?Number(v):e.target.selectedIndex
+ else o[id]=e.target.selectedIndex
  drawTrend()
 }
 let prev='',resize
 function refresh(){
- const k=routes[tab()],s=document.createElement('script');s.src='trend-'+k+'.js?'+Date.now()
+ const k=routes[tab()],s=document.createElement('script');s.src='trend-away-'+k+'.js?'+Date.now()
  s.onload=()=>{s.remove();if(k!==routes[tab()])return
  const sign=k+get()?.sampled+window.trio?.worlds[tab()]?.completed
  if(sign!==prev){prev=sign;drawTrend()}}

@@ -5,7 +5,8 @@ const create=()=>world(19,1)
 function advance(sim,a,b){
  for(let i=a;i<=b;i++){
   sim.environment.time(i/20)
-  sim.workbench.workTick()
+  const j=sim.environment.kit().job
+  sim.workbench.workTick(j?{direct:{[j.command]:1}}:{})
  }
 }
 test('crafting charges each step and commits exactly once',()=>{

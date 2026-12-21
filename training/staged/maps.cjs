@@ -1,7 +1,9 @@
 'use strict'
+
 const path=require('path'),fs=require('fs'),assert=require('assert/strict')
 const {graph,cells}=require('./graph.cjs')
-const {compile,rng,shuffle}=require('../../scripts/assignment.cjs')
+const roles=require('../functional-allocation.cjs')
+const {rng,shuffle}=require('../../scripts/assignment.cjs')
 const {connect}=require('../../scripts/memory-links.cjs')
 
 const enhanced=['sweet','eat','matingOpen','matingClose','lay']
@@ -28,7 +30,9 @@ function memoryRule(k){
 const {audioPorts,healthPorts}=require('../../web/brain.js')
 const {bytes,hash}=require('../format.cjs')
 const root=path.resolve(__dirname,'../..')
-const {inputs:portList,actions}=require('../config/wiring.json')
+const wiring=require('../config/wiring.json')
+const portList=wiring.inputs.filter(p=>![17,19,21,23].includes(p))
+const actions=wiring.actions.map(r=>[null,r.slot,r.key,null,null,null,null,null,r.min,r.max])
 const official=new Map(fs.readFileSync(path.join(root,'data/annotations/Supplemental_file1_neuron_annotations.tsv'),'utf8').trim().split(/\r?\n/).slice(1).map(s=>s.split('\t')).map(r=>[r[1],r]))
 const type=u=>official.get(cells[u].id)
 const proxy={policy:'Only annotation fields constrain identity. Unknown game functions are unweighted, untested and unclassified.',input:'Side and sensory taxonomy where defined; otherwise neutral assignment within the corresponding anatomical direction. No inferred HP, protein, foot or frequency tuning.',output:'Per-action eligible sets from official descending annotation after this individual’s inputs. No action-specific score.',kc:'Annotated Kenyon_Cell with a nonzero edge to an annotated MBON.'}
@@ -63,9 +67,10 @@ function pools(g){
  }
  return result
 }
-function assign(g,ps,id,seed){
+function assign(g,ps,id,seed,fresh=true){
  assert.match(seed,/^[a-f0-9]{64}$/)
  const key='FlyCraft/R14/'+seed+'/'+id+'/',draw=k=>rng(key+k)
+ roles.certifyInputs(ps)
  const input={},inputSet=new Set(),source={}
  function wire(p,u,k){assert.ok(Number.isInteger(u)&&g.row[u+1]>g.row[u]&&!inputSet.has(u),'bad input '+p+' '+u+' '+k)
   inputSet.add(u);(input[p]??=[]).push(u);(source[p]??=[]).push(k)}
@@ -90,7 +95,7 @@ function assign(g,ps,id,seed){
   ask('otherSensory',77+side,4);ask('otherSensory',10,2)
   for(const p of [11,39,80,81,82,83,84])ask(p===11||p===39?'ascendingUnknown':'wind',p,p===39?4:2)
   for(const p of [37,88,86])ask('ascendingUnknown',p,4)
-  ask('ascendingUnknown',87,4)
+
   for(const p of [983,984,985])ask('ascendingUnknown',p,4)
   for(const [k,ports] of Object.entries(requests)){
    const options=row[k].filter(u=>!inputSet.has(u))
@@ -99,23 +104,32 @@ function assign(g,ps,id,seed){
    ports.forEach((p,j)=>wire(p,eligible[j],which+'/'+k))
   }
  }
- assert.equal(inputSet.size,3092)
+ assert.equal(inputSet.size,3084)
  assert.deepEqual(Object.keys(input).map(Number),portList)
+ for(const side of ['left','right']){
+  const pool=ps[side].ascendingUnknown.filter(u=>!inputSet.has(u))
+  assert(pool.length>=Math.ceil(18*1.1))
+  const candidates=shuffle(pool,draw('state-v1/'+side))
+  for(const [p,n] of [[17,4],[19,6],[21,4],[23,4]]){
+   for(const u of candidates.splice(0,n)){
+    wire(p,u,side+'/ascendingUnknown')
+   }
+  }
+ }
+ assert.equal(Object.keys(input).length,1257);assert.equal(inputSet.size,3120)
  const remaining=cells.filter(c=>!inputSet.has(c.i)&&type(c.i)?.[10]==='descending').map(c=>c.i)
  // The TSV labels anatomical direction, not individual game commands. Keep unknowns neutral.
- const groups=actions.map(r=>({name:r.key,pool:remaining.slice()}))
- assert.ok(remaining.length>=Math.ceil(1.1*actions.reduce((s,r)=>s+Number(r.max),0)))
- const limits=actions.map(r=>+r.max)
- const sizes=actions.map(r=>+r.min+draw('width/'+r.key)(+r.max-r.min+1))
- const layout=compile(groups);layout.matrix(limits)
- const {list,mode}=layout.draw(sizes,draw('joint'))
- assert.equal(mode,'coverage-and-marginals')
+ roles.checkInputs(source)
+ assert.ok(remaining.length>=Math.ceil(1.1*actions.reduce((s,r)=>s+Number(r[9]),0)))
+ const limits=actions.map(r=>+r[9])
+ const sizes=actions.map(r=>+r[8]+draw('width/'+r[2])(+r[9]-r[8]+1))
+ const list=roles.allocate({actions,remaining,sizes,limits,g,cells,draw})
  const used=new Set(inputSet),readout={},memory={}
  const kcSides=['left','right'].map(k=>shuffle(ps[k].kc.slice(),draw('kc/'+k)))
  assert.ok(kcSides.every(side=>side.length>=Math.ceil(720*1.1)))
- const ordered=shuffle([...actions.map(r=>r.key),'sweet'],draw('kc/order'))
+ const ordered=shuffle([...actions.map(r=>r[2]),'sweet'],draw('kc/order'))
  for(const [i,row] of actions.entries()){
-  const k=row.key,ids=shuffle(list[i],draw('members/'+k))
+  const k=row[2],ids=shuffle(list[i],draw('members/'+k))
   for(const u of ids){assert.equal(type(u)[10],'descending');assert.ok(!used.has(u));used.add(u)}
   readout[k]=ids
  }
@@ -127,7 +141,7 @@ function assign(g,ps,id,seed){
   const {fan}=connect(ids.length,32,key+'side/'+k,rule.probability)
   memory[k]={targets,fan,...rule}
  }
- assert.equal(used.size,3092+1440+sizes.reduce((a,b)=>a+b))
- return {id,key,input,source,readout,memory,coupling:makeCoupling(readout,key),outputCandidates:remaining.length,policy:'annotation-only'}
+ assert.equal(used.size,3120+1440+sizes.reduce((a,b)=>a+b))
+ return {id,key,input,source,readout,memory,reserved:{input:[87],output:[6,14,15,16,17,36,41]},coupling:makeCoupling(readout,key),outputCandidates:remaining.length,policy:'annotation-only'}
 }
 module.exports={makeCoupling,couplingRule,memoryRule,enhanced,assign,pools,actions,graph,proxy}

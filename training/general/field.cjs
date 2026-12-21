@@ -43,7 +43,7 @@ function summarize(rows){
   ...Object.fromEntries(['meals','sow','irrigate','harvest','matings','laid','hatched','blockedBirths','pendingEggs'].map(k=>[k,count(k)]))}
 }
 async function deploy({d,r,cfg,world,data,weights,native,progress,shaSet}){
- assert.ok(r>=100&&r<=500&&r%100===0)
+ assert.ok(r>=100&&r<=600&&r%100===0)
  const job={round:r,scene:0,name:'free',level:1,variant:0,seed:seedFor(world),field:true,frozen:true,paired:false,seconds}
  let inputHash
  for(const [side,set] of [['baseline',data.g.initial],['after',weights]]){

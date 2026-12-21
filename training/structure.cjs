@@ -17,7 +17,9 @@ function pack(state,q){
  })
  return out
 }
-function evolve({old,counts,times,hits,draw,allowed,sign}){
+// Older non-independent callers use 240 s. Live runners pass the actual elapsed duration.
+function evolve({old,counts,times,hits,draw,allowed,sign,seconds=240}){
+ assert(Number.isFinite(seconds)&&seconds>0)
  const n=counts.length,active=[],ranked=[],inDeg=new Map(),outDeg=new Map(),seen=new Set(),budget=new Map(),edges=[]
  const stats={grown:0,pruned:0,causal:0,exploratory:0}
  for(let i=0;i<n;i++)if(counts[i]&&times[i])active.push(i)
@@ -32,7 +34,7 @@ function evolve({old,counts,times,hits,draw,allowed,sign}){
  }
  for(let i=0;i<old.length;i++){
   const [u,v,w,age,idle,score]=old[i],pairs=hits(i)
-  const rate=counts[v]/240
+  const rate=counts[v]/seconds
   // Decaying coactivity evidence for excitation. Inhibition is retained by
   // presynaptic use at active targets, not rewarded for causing more spikes.
   const evidence=w>0?Math.min(1,pairs/Math.max(1,counts[v])):Math.min(1,counts[u]/12)*Math.min(1,rate/2)
@@ -58,7 +60,7 @@ function evolve({old,counts,times,hits,draw,allowed,sign}){
    v=active[j]
    if(times[v]-times[u]>9||(times[v]>>>16)!==(times[u]>>>16))continue
   }
-  if(draw()>1/(1+counts[v]/1200))continue
+  if(draw()>1/(1+counts[v]/(5*seconds)))continue
   const w=sign(u)*policy.initial*(.9+.2*draw())
   if(add([u,v,w,0,0,0])){
    stats.grown++;stats[probe?'exploratory':'causal']++
@@ -72,12 +74,12 @@ function evolve({old,counts,times,hits,draw,allowed,sign}){
  }
  return {edges,stats}
 }
-function advance(data,state,spikes,trace,buds,round){
+function advance(data,state,spikes,trace,buds,round,seconds){
  const {g,parts,manifest}=data,n=g.port.length,q=manifest.maps.length
  assert.equal(state?.round??0,round-1)
  const flies=[]
  for(let f=0;f<q;f++){
-  const off=f*n,key=manifest.seed+'/structure/'+(manifest.offset+f)
+  const off=f*n,key=(manifest.slotSeeds?.[f]??manifest.seed)+'/structure/'+(manifest.ids?.[f]??(manifest.offset+f))
   const counts=new Uint32Array(spikes.buffer,spikes.byteOffset+4*off,n)
   const times=new Uint32Array(trace.buffer,trace.byteOffset+4*off,n)
   const action=u=>parts[9][off+u]||parts[10].subarray(20*f,20*f+20).includes(u)
@@ -94,7 +96,7 @@ function advance(data,state,spikes,trace,buds,round){
   }
   const old=state?.flies[f].edges||[]
   const hits=i=>{const p=(cap*f+i)*24;assert.equal(buds.readUInt32LE(p),old[i][0]);assert.equal(buds.readUInt32LE(p+4),old[i][1]);return buds.readUInt32LE(p+20)}
-  flies.push(evolve({old,counts,times,hits,draw:rng(key+'/'+round),allowed,sign}))
+  flies.push(evolve({old,counts,times,hits,seconds,draw:rng(key+'/'+round),allowed,sign}))
  }
  return {policy,round,flies}
 }

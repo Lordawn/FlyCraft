@@ -1,3 +1,22 @@
+// v3: voice members have no motor-counter index. The 20-element table is
+// authoritative; no inference from channel zero or from spiking activity.
+constexpr U VOICE_ROLE=255u;
+static_assert(C<VOICE_ROLE,"voice tag must not collide with any action");
+__device__ inline bool maskedNative(U from,U to){
+ return from && to && !(from==VOICE_ROLE && to==VOICE_ROLE);
+}
+// Cached credit can outlive a pairing. Use the recipient's own input rows,
+// not the sparse propagation layout (which repacks a.index and a.dst).
+__device__ inline bool cachedMasked(Task& a,U f,U e){
+ const U pre=a.channel[f*N+a.src[e]];
+ if(!pre)return false;
+ U lo=0,hi=N;
+ while(lo+1<hi){
+  const U m=(lo+hi)/2;
+  if(a.row[m]<=e)lo=m;else hi=m;
+ }
+ return maskedNative(pre,a.channel[f*N+lo]);
+}
 __device__ bool coupled(U a,U b){
  return (a==SECRETE&&b==MATING_OPEN)||(a==MATING_OPEN&&b==SECRETE);
 }
@@ -12,6 +31,8 @@ static_assert(GROW*32u < (1u<<17));
 KERNEL(indexInputs){
  U j=blockIdx.x*T+threadIdx.x;
  if(j>=a.n)return;
+ // During field tests a.qty includes spare bodies; indexInputs sees founder neurons only.
+ if(j<(a.n/N)*20u)a.channel[(j/20u)*N+a.voice[j]]=VOICE_ROLE;
  U port=a.port[j];
  a.heads[j]|=(U(a.xr[j]!=a.xr[j+1])<<17)|((port==65535?0u:port+1u)<<18);
 }
@@ -88,7 +109,7 @@ KERNEL(fire){
     a.spikes[atomicAdd(&s.spikes,1u)]=j;
     a.spikesTotal[j]++;U top=a.top[j]++;a.hist[(top%H)*a.n+j]=t;
     U ch=a.channel[ref];
-    if(ch){atomicAdd(&a.body[f].count[ch],1u);atomicMax(&a.body[f].read[ch],t);}
+    if(ch && ch<C){atomicAdd(&a.body[f].count[ch],1u);atomicMax(&a.body[f].read[ch],t);}
     U *d=a.digest+4*s.tick;
     atomicAdd(d,1u);atomicXor(d+1,mix(j*5+sub));atomicAdd(d+2,mix(j*5+sub+31337));
    }
@@ -120,7 +141,7 @@ KERNEL(prop){
   }
   for(U k=a.out[i]+lane;k<a.out[i+1];k+=32){
    U e=a.index[k],v=a.dst[e],b=e-a.row[v];
-   if((pre==SECRETE||pre==MATING_OPEN)&&coupled(pre,a.channel[map+v]))continue;
+   if(pre && maskedNative(pre,a.channel[map+v]))continue;
    U bit=1u<<(b&31);
    U prev=atomicOr(a.bits+f*a.words+a.offset[v]+b/32,bit);
    if(!prev)atomicOr(a.until+f*N+v,0x80000000u);
@@ -159,7 +180,8 @@ KERNEL(trace){
  U f=blockIdx.y;Body& b=a.body[f];
  if(sub>=b.nev)return;
  Event ev=b.ev[sub];
- if(ev.cache<0||!ev.anchor)return;
+ if(ev.cache<0||!ev.anchor||(ev.gain==0.&&!ev.cache))return;
+ bool labor=sustained(ev.kind)&&b.anchorCount>1;
  bool death=ev.kind==DEATH;
  U tid=threadIdx.x,block=blockIdx.x,off=f*a.e;
  int lo=max(1,ev.anchor-(death?199:99)),hi=ev.anchor;
@@ -173,8 +195,17 @@ KERNEL(trace){
    U v=group+__ffs(active)-1,post=f*N+v;
    active&=active-1;
    for(U k=a.row[v]+lane;k<a.row[v+1];k+=32){
-   R w=a.base[k];if(w==0.||coupled(a.channel[post],a.channel[f*N+a.src[k]]))continue;
-   R x=eligibility(a,f*N+a.src[k],post,lo,hi,ev.end,death);if(x==0.)continue;
+   R w=a.base[k];if(w==0.||maskedNative(a.channel[f*N+a.src[k]],a.channel[post]))continue;
+   R x=0.;
+   if(labor){
+    // One credit per completed job. Each distinct motor refresh has an equal window.
+    for(U h=0;h<b.anchorCount;h++){
+     int end=int(b.anchors[h]);
+     x+=eligibility(a,f*N+a.src[k],post,max(1,end-99),end,end,false);
+    }
+    x/=R(b.anchorCount);
+   }else x=eligibility(a,f*N+a.src[k],post,lo,hi,ev.end,death);
+   if(x==0.)continue;
    U slot=off+atomicAdd(a.sizes+f,1u);
    a.edges[slot]=k;a.score[slot]=x;
    if(w>0.)p+=fabs(x);else q+=fabs(x);
@@ -195,7 +226,7 @@ KERNEL(update){
  U total=ev.cache<0?a.world->cacheSize[bank]:a.sizes[f];
  if(ev.cache>0&&blockIdx.x==0&&threadIdx.x==0)a.world->cacheSize[bank]=total;
  if(ev.cache&&total>CAP){if(!threadIdx.x)atomicExch(&a.world->failed,2u);return;}
- if(!total)return;
+ if(!total||(ev.gain==0.&&ev.cache<=0))return;
  U tid=threadIdx.x,off=f*a.e;
  __shared__ R pp[T],qq[T];
  pp[tid]=tid<gridDim.x?a.pos[f*L+tid]:0.;qq[tid]=tid<gridDim.x?a.neg[f*L+tid]:0.;__syncthreads();
@@ -206,9 +237,11 @@ KERNEL(update){
  U count=0,up=0,down=0;
  for(U i=blockIdx.x*T+tid;i<total;i+=gridDim.x*T){
   U j=off+(ev.cache<0?a.keys[bank*CAP+i]:a.edges[off+i]);
+  if(ev.cache<0 && cachedMasked(a,f,j-off))continue;
   R w=a.base[j-off],m=fabs(w),prev=a.w[j],sign=w<0.?-1.:1.;
   R x=ev.cache<0?a.saved[bank*CAP+i]:a.score[off+i]/fmax(1.,(w<0.?qq[0]:pp[0])/128.);
   if(ev.cache>0){a.keys[bank*CAP+i]=j-off;a.saved[bank*CAP+i]=x;}
+  if(ev.gain==0.)continue; // Keep deferred reproductive traces, never credit zero gain.
   R delta=ev.gain*m*x*(w<0.?1./3.:1.);
   R val=sign*fmax(m*.75,fmin(m*1.25,sign*(prev+delta)));
   if(val==prev)continue;

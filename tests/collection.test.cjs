@@ -4,7 +4,7 @@ function fixture(){
  const c=[...e.cells.values()].find(c=>[0,1,-1,100,-100,101,99,-101,-99].every(d=>e.clearSite(e.cells.get(c.x*100+c.z+d))))
  assert(c);e.position(c.x,c.z,0)
  let tick=0
- const advance=n=>{for(let i=0;i<n;i++){e.time(++tick/20);w.workTick()}}
+ const advance=n=>{for(let i=0;i<n;i++){e.time(++tick/20);w.workTick({direct:{collect:1}})}}
  const run=k=>w.work({direct:{[k]:1}})
  return {e,w,c,run,advance,pack:e.kit()}
 }
@@ -30,6 +30,6 @@ test('chop yields three loose timber, never an automatic pickup',()=>{
  const sim=world(19,1),e=sim.environment,w=sim.workbench,t=e.trees.find(t=>e.cells.get(t.x*100+t.z)&&!e.cells.get(t.x*100+t.z).node)
  e.position(t.x,t.z,0)
  assert(w.work({direct:{collect:1}}));assert.equal(e.kit().job.source,'chop')
- for(let i=1;i<=48;i++){e.time(i/20);w.workTick()}
+ for(let i=1;i<=48;i++){e.time(i/20);w.workTick({direct:{collect:1}})}
  assert(!e.heldKind());assert(!e.trees.includes(t));assert.equal(e.nearGoods('wood')[0].n,3)
 })

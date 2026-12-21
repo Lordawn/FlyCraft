@@ -1,5 +1,5 @@
 'use strict'
-// Add an isolated worker target to the historical build. All variable edges
+// Add an isolated worker target to the build. All variable edges
 // live in the per-slot base arrays, not the shared template or learned delta.
 const fs=require('fs'),path=require('path')
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8').replaceAll('\r','')

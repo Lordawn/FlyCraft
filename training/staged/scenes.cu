@@ -89,7 +89,7 @@ KERNEL(setup){
   for(U i=0;i<a.qty;i++){
    Body& b=a.body[i];U pos=(i+mix(a.seed)%32)%32;
    b.x=b.ax=R(int(pos%8)*8-28);b.z=b.az=R(int(pos/8)*16-24);b.y=1.64;
-   b.hp=b.previous=b.energy=100.;b.hunger=b.pain=0.;b.hydration=1.;b.gut=.5;
+   b.hp=b.previous=b.energy=100.;b.hunger=b.pain=0.;b.gut=.5;
   }
   return;
  }

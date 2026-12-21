@@ -22,7 +22,7 @@ struct Snapshot{
   for(auto& b:bodies){
    U loaded=b.tool.type||b.hand;
    const R yaw=b.signal[REST]?0.:fmin(3.,fmax(-3.,(b.trace[RIGHT]*.83-b.trace[LEFT])*2.7));
-   put(b.x,b.z,b.y,b.angle,b.speed,b.vy,b.energy,b.hp,b.hunger,b.hydration,b.gut,b.pain,b.previous,b.secretion,b.carrying.start,b.eggOffset,b.generation,b.job,loaded,yaw,b.signal[DESCEND]?0.:fmin(1.,b.trace[LIFT]),b.life);for(U j=0;j<20;j++)put(b.vocal[j]);
+   put(b.x,b.z,b.y,b.angle,b.speed,b.vy,b.energy,b.hp,b.hunger,0.,b.gut,b.pain,b.previous,b.secretion,b.carrying.start,b.eggOffset,b.generation,b.job,loaded,yaw,b.signal[DESCEND]?0.:fmin(1.,b.trace[LIFT]),b.life);for(U j=0;j<20;j++)put(b.vocal[j]);
    U contents=0;for(U n=1;n<=Seed;n++)if(b.tool.items[n])contents=n;
    put(b.hand?b.hand:b.tool.type,contents,contents?b.tool.items[contents]:0);
    if(a.field)put(b.pedigree.sex,b.pedigree.source);

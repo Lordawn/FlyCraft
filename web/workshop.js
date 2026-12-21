@@ -32,7 +32,7 @@ function takeMeat(f){
  return true
 }
 function consumeMeat(){
- eatFuel(80);gut=sat(gut+1.1);hydration=sat(hydration+.25*.35)
+ eatFuel(80);gut=sat(gut+1.1)
  meals++;rest=1.7;ecologyLog.meatEaten++
  restore(laborRules.mealRecovery)
  return true
@@ -468,7 +468,7 @@ function consumeStock(){
   return true
  }
  if(pack.meat>0){pack.meat--;return consumeMeat()}
- if(pack.water>0){pack.water--;hydration=sat(hydration+.4);rest=.6;return true}
+
  return false
 }
 function hasLoad(){return !!(pack.handOccupied||carried||pack.fence||seeds||pack.tool||stockKeys.some(k=>pack[k]>0))}

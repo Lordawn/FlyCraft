@@ -15,13 +15,13 @@ section{border-radius:14px;background:#182633;padding:20px;margin-bottom:18px}.r
 #trends .controls{gap:6px 14px}#trends select{max-width:190px}
 @media(max-width:600px){#trends{padding:12px}#trends label{display:flex;align-items:center}#trends .controls{gap:3px 9px}#trends select{max-width:138px}}
 </style>
-<header class=row><h1>FlyCraft　<small>训练观察</small></h1><small id=time></small></header>
-<nav id=nav aria-label="选择世界"></nav><div id=warn role=status></div>
+<header class=row><h1>FlyCraft　<small>训练观察 · <span id="batchRange">待启动</span> · 每轮 <span id="duration">300</span> 秒 · 每路线 4 × 8 · 每轮重排</small></h1><small id=time></small></header>
+<nav id=nav aria-label="选择路线"></nav><div id=warn role=status></div>
 <section id=status></section>
-<p>采集使用 13 号输出。掉落物须先拾取才能持有或食用。资源来源是采集总数的分项，请勿重复相加。</p>
+<p>每个标签页汇总同一路线的 32 只果蝇。编号跟随原模型，个人强化占比取前四轮与当前轮。覆盖数按个体去重，均值包含零次个体。死亡和复活只计数，不触发惩罚。</p>
 <section id="trends">
 <div class="row"><h2 id="trendTitle">逐轮行为趋势</h2><button id="trendDownload" disabled>导出逐轮 CSV</button></div>
-<div class="controls"><label>轮次<select id="segment"></select></label>
+<div class="controls"><label>轮次<select id="segment"><option>本批</option><option>上一批</option><option>两批对齐</option></select></label>
 <label>指标<select id="kind"></select></label><label>曲线<select id="smooth"><option>每轮原值</option><option>近 5 轮均值</option><option>近 10 轮均值</option></select></label>
 <label>纵轴<select id="axis"><option>线性</option><option>对数 (1+x)</option></select></label></div>
 <div class="controls"><label>组合<select id="preset"></select></label><label>添加行为<select id="extra"></select></label><small>最多 4 项 · 点击图例移除</small></div>
@@ -29,7 +29,7 @@ section{border-radius:14px;background:#182633;padding:20px;margin-bottom:18px}.r
 <div id="probe" aria-live="polite"></div><div id="trendSummary" class="scroll"></div>
 <small id="trendNote"></small><div id="lag"></div>
 </section>
-<section><div class=row><h2 id=head></h2><button id=export disabled>导出本世界逐脑 CSV</button></div>
+<section><div class=row><h2 id=head></h2><button id=export disabled>导出本路线逐脑 CSV</button></div>
 <p id=range></p><div class=controls><label>范围<select id=period><option>本批累计</option><option>近十轮</option><option>上一轮</option></select></label><label>指标<select id=metric></select></label><label>分布<select id=action></select></label></div>
 <div class=scroll><div id=bars></div></div><p id=note></p><div class=scroll id=grid></div></section>
 <footer id=hw></footer>
@@ -39,7 +39,7 @@ const el=id=>document.getElementById(id)
 const routes=['general','staged','explore'],titles=['A · 综合训练','B · 分阶段拾放','C · 自主探索'],colors=['#70e1bd','#ffca78','#aebaff']
 const prefs=[{action:'eat'},{action:'carry'},{action:'eat'}]
 const index=()=>Math.max(0,routes.indexOf(location.hash.slice(1)))
-const phase={training:'训练',saving:'保存权重',checkpoint:'阶段存档',ready:'就绪',complete:'完成',paused:'暂停',field:'自然投放',frozen:'冻结对照',waiting:'等待'}
+const phase={checked:'隔离验证',failed:'运行异常',restarting:'正在恢复',loading:'载入模型',committed:'已存档',evaluating:'冻结评估',finished:'完成',training:'训练',saving:'保存权重',checkpoint:'阶段存档',ready:'就绪',complete:'完成',paused:'暂停',field:'自然投放',frozen:'冻结对照',waiting:'等待'}
 function current(){
  const i=index(),x=window.trio?.worlds[i],pref=prefs[i],period=pref.period||0,metric=pref.metric||'executions'
  return {i,x,pref,period,metric,data:x?.data?.[period]}
@@ -53,37 +53,42 @@ function draw(){
  for(const id of ['status','range','bars','note','grid'])el(id).textContent=''
  el('export').disabled=true
  el('warn').textContent=x?.error||''
- if(!x){el('status').textContent='等待本世界监控数据';return}
- const {time,gpu,cpu,ram,names,labels}=trio
+ if(!x){el('status').textContent='等待路线监控数据';return}
+ const {time,gpu,cpu,ram,names,labels}=trio;el('duration').textContent=trio.roundSeconds??300;el('batchRange').textContent=(trio.base+1)+'–'+trio.end+' 轮'
  el('time').textContent='采样 '+new Date(time).toLocaleString()
- if(x.state==='running'&&Date.now()-Date.parse(time)>35000)el('warn').textContent+=' 采样已超过 35 秒，请检查监控进程。'
+ if(['training','evaluating'].includes(x.state)&&Date.now()-Date.parse(time)>35000)el('warn').textContent+=' 采样已超过 35 秒，请检查监控进程。'
  const [u,v,t,p,c]=(gpu||'').split(',')
- el('hw').textContent='整机共享资源（非单世界用量）　CPU '+cpu+'%　内存 '+ram+' GiB　'+(gpu?'GPU '+u+'%　显存 '+v+' / '+t+' MiB　'+p+' W　'+c+' °C':'GPU 暂无读数')
- const a=x.p||{},r=x.completed||0,n={training:4800,frozen:1800,field:36000}[a.phase]
+ el('hw').textContent='整机共享资源（非单路线用量）　CPU '+cpu+'%　内存 '+ram+' GiB　'+(gpu?'GPU '+u+'%　显存 '+v+' / '+t+' MiB　'+p+' W　'+c+' °C':'GPU 暂无读数')
+ const a=x.p||{},r=x.completed||0,n={training:trio.roundTicks??6000,frozen:1800,field:36000}[a.phase]
  const step=n?' · '+(a.progress??0)+' / '+n+' 步':''
  const side={baseline:'未训练组',after:'训练组'}[a.side]||''
  const status=el('status')
- status.innerHTML='<div class=row><h2>'+r+' / '+(x.target||100)+' 轮已完成</h2><b>上轮训练 '+(x.speed?x.speed.toFixed(2)+'×':'—')+'</b></div><progress max="'+(x.target||100)+'" value="'+r+'"></progress>'
+ status.innerHTML='<div class=row><h2>'+r+' / '+trio.end+' 轮已完成</h2><b>上轮训练 '+(x.speed?x.speed.toFixed(2)+'×':'—')+'</b></div><progress max="'+trio.end+'" value="'+r+'"></progress>'
  const line=s=>{const e=document.createElement('div');e.textContent=s;status.append(e)}
  line('第 '+(a.round??r)+' 轮 · '+(phase[a.phase]||x.state)+' '+side+' · '+(a.phase==='training'?x.scene:a.scene||'')+step)
- line('独立脑 '+(x.verified?.independent[0]??'—')+' / 32　训练轮内 16 雄 + 16 雌　上轮末新增连接存量 '+(x.structure?.total??'—'))
+ line('4 个世界合并　独立脑 '+(x.verified?.independent[0]??'—')+' / 32　每世界 4 雄 + 4 雌　上轮末新增连接存量 '+(x.structure?.total??'—'))
  if(x.transfer)line('近期自由轮均值　进食覆盖 '+num(x.transfer.eat)+' 只　战斗覆盖 '+num(x.transfer.combat)+' 只　蝙蝠致死占比 '+num(100*x.transfer.bats)+'%')
+ if(x.state==='waiting')line('全新训练尚未启动。')
  if(x.food)for(const [k,label] of [['picked','食物拾取'],['held','手持进食']]){
   const a=x.food[k],n=a.reduce((s,v)=>s+v,0)
   line('上轮'+label+'　'+n+' 次　均值 '+(n/32).toFixed(2)+'　覆盖 '+a.filter(Boolean).length+' / 32')
  }
  if(x.transfer?.rank)line('落地食物 · 距离 '+x.transfer.radius+' 格 · 蝙蝠 '+x.transfer.predators+' 只')
  if(x.transfer?.tier)line('自然过渡 · 初始蝙蝠 '+x.transfer.batCount+' 只 · '+(x.transfer.fruitRadius?'附近初始果实距离 '+x.transfer.fruitRadius+' 格':'无额外果实'))
- if(n)line('本阶段　死亡 '+(a.deaths??'—')+'　饿死 '+(a.starve??'—')+'　受孕 '+(a.matings??'—'))
+ if(x.summary){
+  const s=x.summary
+  line('上轮合计　死亡 '+s.deaths+'　饿死 '+s.starve+'　受孕 '+s.matings+'　神经放电 '+s.spikes)
+  line('行为占比达到 25% 后停止正强化，不执行死亡惩罚。')
+ }
  if(a.phase==='frozen'||a.phase==='field')line('评估结束后才计入已完成轮次。评估行为不计入下方统计。')
  for(const [j,y] of (x.field||[]).entries())if(y)line('投放 · '+(j?'训练组':'未训练组')+'　中位寿命 '+y.medianSec+' 秒　进食 '+y.meals+'　孵化 '+y.hatched)
  for(const [id,obj] of [['action',names],['metric',labels]])if(!el(id).length)for(const k in obj)el(id).add(new Option(obj[k],k))
  el('period').selectedIndex=period;el('metric').value=metric;el('action').value=pref.action
- if(!data||r<=(x.base||0)){el('range').textContent='暂无已完成轮次';return}
- el('range').textContent='第 '+[1+(x.base||0),Math.max(1+(x.base||0),r-9),r][period]+'–'+r+' 轮 · 均值含全部 32 只，覆盖为非零个体数。'
+ if(!data||r<=trio.base){el('range').textContent='本批尚无完成轮次';return}
+ el('range').textContent='第 '+[trio.base+1,Math.max(trio.base+1,r-9),r][period]+'–'+r+' 轮 · 均值含全部 32 只，覆盖为非零个体数。'
  const values=data[pref.action][metric].values,max=Math.max(1,...values)
  el('bars').innerHTML=values.map((v,j)=>'<div title="'+(j+1)+' 号 · '+v+'"><b>'+(v<1000?v:'…')+'</b><i style="height:'+(v?Math.max(2,90*v/max):0)+'px"></i><small>'+String(j+1).padStart(2,'0')+'</small></div>').join('')
- el('note').textContent='横轴为本世界脑编号。悬停查看精确值。'+(metric==='executions'?'行为计数按完成次数统计，分泌与交配开关按启动次数，基础运动及休息按意图步。':'')
+ el('note').textContent='横轴为本路线脑编号。悬停查看精确值。'+(metric==='executions'?'行为计数按完成次数统计，分泌与交配开关按启动次数，基础运动及休息按意图步。':'')
  el('grid').innerHTML='<table><tr><th>行为</th><th>总数</th><th>每脑均值</th><th>每脑每轮</th><th>中位数</th><th>最大值</th><th>覆盖</th></tr>'+Object.keys(names).map(k=>{
  const m=data[k][metric]
  return '<tr class="'+(k===pref.action?'active':'')+'"><td>'+names[k]+'</td><td>'+m.total+'</td><td>'+m.mean.toFixed(2)+'</td><td>'+m.perRound.toFixed(3)+'</td><td>'+m.median+'</td><td>'+m.max+'</td><td>'+m.covered+'/32</td></tr>'
@@ -92,9 +97,9 @@ function draw(){
 }
 function csv(){
  const {i,x,data,metric,period}=current()
- if(!data||x.completed<=(x.base||0))return
- const lines=['世界,起始轮,结束轮,脑编号,接线摘要,行为,指标,数值']
- const r=x.completed,first=[1+(x.base||0),Math.max(1+(x.base||0),r-9),r][period]
+ if(!data||x.completed<=trio.base)return
+ const lines=['路线,起始轮,结束轮,脑编号,接线摘要,行为,指标,数值']
+ const r=x.completed,first=[trio.base+1,Math.max(trio.base+1,r-9),r][period]
  for(const [k,a] of Object.entries(data))a[metric].values.forEach((v,j)=>lines.push([titles[i],first,r,j+1,x.ids[j],trio.names[k],trio.labels[metric],v].join(',')))
  const a=document.createElement('a');a.download=['FlyCraft',routes[i],first,r,metric].join('-')+'.csv'
  a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
@@ -102,6 +107,6 @@ function csv(){
 el('export').onclick=csv
 document.onchange=()=>{prefs[index()]={action:el('action').value,metric:el('metric').value,period:el('period').selectedIndex};draw()}
 window.onhashchange=draw
-function poll(){const s=document.createElement('script');s.src='trio.js?'+Date.now();s.onload=()=>{s.remove();draw()};s.onerror=()=>{s.remove();draw();el('warn').textContent='未读到最新的 trio.js，请检查监控。'};document.head.append(s)}
+function poll(){const s=document.createElement('script');s.src='trio-away.js?'+Date.now();s.onload=()=>{s.remove();draw()};s.onerror=()=>{s.remove();draw();el('warn').textContent='未读到最新的 trio-away.js，请检查监控。'};document.head.append(s)}
 draw();poll();setInterval(poll,10000)
-</script><script src="trends-ui.js"></script></html>
+</script><script src="trends-away.js"></script></html>

@@ -26,8 +26,8 @@ KERNEL(probe){
   Cell& c=a.cells[cell(b.x,b.z)];
   env=b.carrying.start&&t-1+b.eggOffset>=b.carrying.start+60&&c.natural>.3&&!c.fence&&!c.node&&!c.station.type&&b.y-c.height<2.2;
   ready=env&&!b.job&&t>=b.hurt&&!b.impact&&t+12>=b.swing;
- }else if(cmd==EAT||cmd==DRINK){
-  env=cmd==DRINK?b.hand==Water:b.hand==Food||b.hand==Meat||nearby(a,b,EAT,1.2,t)>=0;
+ }else if(cmd==EAT){
+  env=b.hand==Food||b.hand==Meat||nearby(a,b,EAT,1.2,t)>=0;
   ready=env&&!b.job&&t>=b.rest&&!b.impact;
  }else if(s.costs[cmd*2]>0){
   U kind=cmd;env=plan(a,b,cmd,t,true,&kind);

@@ -1,7 +1,8 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path')
 const {lifespanRule,offspringRisk,VERSION,rates,traits,rng,founder,gamete,combine,express}=require('./genome.cjs')
-const ADULT=300,CONTACT=40,CARRY=60,HATCH=100,COST=12
+const ADULT=300,CONTACT=1,CARRY=60,HATCH=100,COST=12
+function chanceBP(n){return n===1?25:n===2?50:Math.min(2500,100*(n-2))}
 function compatible(m,f){
   return m?.sex==='F'&&f?.sex==='M'&&m.id!==f.id&&m.species===f.species
 }
@@ -9,7 +10,7 @@ function near(a,b){return Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<=1}
 class Lineage{
  constructor(size,seed,record=()=>{},options={}){
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw Error('Invalid seed')
-  this.draw=rng(seed^0x824fa793);this.sexDraw=rng(seed^0x7f4a7c15)
+  this.pairDraw=rng(seed^0x6cb52439);this.draw=rng(seed^0x824fa793);this.sexDraw=rng(seed^0x7f4a7c15)
   this.record=record;this.lastId=0;this.eggId=0;this.eggs=[];this.links=[]
   this.capacity=options.capacity??size
   if(this.capacity<size)throw Error('Population exceeds capacity')
@@ -62,7 +63,7 @@ class Lineage{
   for(const l of pairs.sort((a,b)=>b.steps-a.steps||a.distance-b.distance)){
    if(engaged.has(l.m)||engaged.has(l.f)||reserved>=this.capacity)continue
    engaged.add(l.m);engaged.add(l.f)
-   if(l.steps<CONTACT){this.links.push(l);continue}
+   if(this.pairDraw()*10000>=chanceBP(l.steps)){this.links.push(l);continue}
    const m=this.slots[l.ms],f=this.slots[l.fs]
    const egg=gamete(m.genome,this.draw,'F'),sperm=gamete(f.genome,this.draw,'M')
    m.carrying={id:++this.eggId,mother:m.id,father:f.id,species:m.species,gen:1+Math.max(m.gen,f.gen),
@@ -100,4 +101,4 @@ function journal(seed,frozen,options={}){
  record({event:'start',project:'FlyCraft',schema:4,lifespanRule,worldStepMs:50,genetics:VERSION,rates,risk:offspringRisk(),seed,frozen,dtMs:10,traits,capacity:options.capacity})
  return new Lineage(options.initial?.length??10,seed,record,options)
 }
-module.exports={compatible,Lineage,journal,ADULT,CONTACT,CARRY,HATCH,COST}
+module.exports={chanceBP,compatible,Lineage,journal,ADULT,CONTACT,CARRY,HATCH,COST}

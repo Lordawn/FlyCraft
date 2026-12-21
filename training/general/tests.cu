@@ -20,6 +20,18 @@ KERNEL(tests){
  CHECK(fabs(personalScale(a,0,CARRY)-sqrt(.5))<1e-12&&personalScale(a,1,CARRY)==1.,701)
  a.flow[48+CARRY].completed=400;
  CHECK(fabs(personalScale(a,0,CARRY)-sqrt(.5))<1e-12&&personalScale(a,1,CARRY)==.5&&personalScale(a,1,PLACE)==1.,702)
+ U history5[96]={};
+ history5[CARRY]=299;history5[PLACE]=312;
+ R mature=rollingScale(a,0,CARRY,history5);
+ CHECK(mature==0.&&rollingScale(a,0,DEATH,history5)==1.,703)
+ history5[48+CARRY]=150;
+ CHECK(rollingScale(a,0,CARRY,history5)==mature,704)
+ history5[PLACE]=0;CHECK(rollingScale(a,0,CARRY,history5)==0.,705)
+ history5[CARRY]=2;history5[PLACE]=11;CHECK(rollingScale(a,0,CARRY,history5)==0.,707)
+ history5[PLACE]=12;CHECK(rollingScale(a,0,CARRY,history5)>0.,708)
+ history5[PLACE]=0;
+ a.flow[CARRY].completed=1;history5[CARRY]=0;
+ CHECK(rollingScale(a,0,CARRY,history5)>1.93&&rollingScale(a,0,CARRY,history5)<2.,706)
  a.flow[CARRY].completed=a.flow[48+CARRY].completed=0;
  for(U i=2;i<a.qty;i++)a.body[i].dead=1;
  for(U i=0;i<50;i++)s.mobs[i].hp=0;
@@ -38,7 +50,9 @@ KERNEL(tests){
  a.paired=0;b.hurt=0;
  m.nev=b.nev=0;Cell& pile=a.cells[cell(0,0)];pile.loose[Rock]=4;m.energy=72;
  CHECK(plan(a,m,KILN,100)&&m.due==160,110)
- for(U t=100;t<=160;t++)work(a,0,t);
+ for(U t=100;t<=160;t++){m.signal[KILN]=t%4==0?1.:0.;m.read[KILN]=5*t;work(a,0,t);}
+ CHECK(m.anchorCount==16,710)
+ m.signal[KILN]=0;
  CHECK(m.tool.type==KILN&&fabs(m.energy-60)<1e-8&&!pile.loose[Rock],111)
  m.job=INSTALL;m.target=cell(0,0)+1;m.version=0;CHECK(finish(a,m,200),112)
  pile.loose[Timber]=3;pile.loose[Mineral]=1;pile.loose[Soil]=1;
@@ -67,8 +81,11 @@ KERNEL(tests){
  b.life=m.life=300;
  CHECK(chanceBP(1)==25&&chanceBP(2)==50&&chanceBP(3)==100&&chanceBP(4)==200&&chanceBP(27)==2500&&chanceBP(10000)==2500,150)
  social(a,300,25);CHECK(s.contacts==1&&!s.matings&&s.trials==1,124)
+ R feedback[88]={};feedback[87]=1.;stateFeedback(m,300,feedback);
+ CHECK(feedback[17]==1.&&feedback[19]==1.&&feedback[87]==0.,720)
  m.signal[MATING_CLOSE]=1;reproductiveSignals(a,0,301);social(a,301,0);
  CHECK(!s.matings&&!m.steps&&s.trials==1,125)
+ stateFeedback(m,301,feedback);CHECK(feedback[17]==0.&&feedback[19]==0.,721)
  m.signal[MATING_CLOSE]=0;m.openTicks=60;social(a,302,24);
  CHECK(s.matings==1&&b.carrying.start==302&&s.count[MATING_STEP]==4,126)
  CHECK(!m.openTicks&&!b.openTicks&&eligible(m,303),147)
@@ -187,4 +204,16 @@ KERNEL(tests){
  CHECK(!m.hand&&!hole.loose[Meat]&&m.hunger==20.,618)
  m.job=m.rest=m.nev=0;hole.fruit=1;hole.fruitID=502;s.wild=1;
  CHECK(eat(a,0,1900)&&!hole.fruit&&s.handMeals==handBefore+2,619)
+ m=Body{};m.energy=m.hp=100;m.y=1.64;hole=Cell{};hole.height=hole.natural=1.;hole.node=Rock;
+ m.hand=Water;m.signal[DRINK]=1;CHECK(!eat(a,0,2000)&&m.hand==Water&&reservedGather(DRINK),711)
+ m.hand=0;m.read[COLLECT]=10000;CHECK(plan(a,m,COLLECT,2000),712)
+ for(U j=1;j<4;j++)CHECK(work(a,0,2000+j),713)
+ CHECK(!work(a,0,2004)&&!m.job&&hole.node==Rock&&m.energy<100.,714)
+ CHECK(plan(a,m,COLLECT,2010),716)
+ stateFeedback(m,2026,feedback);CHECK(feedback[21]==1.&&feedback[23]==.5,722)
+ m.signal[HIT]=1;CHECK(!work(a,0,2011)&&!m.job&&hole.node==Rock,717)
+ stateFeedback(m,2011,feedback);CHECK(feedback[21]==0.&&feedback[23]==0.,723)
+ // A causal pair late in a job contributes even with an empty onset trace.
+ a.top[0]=a.top[1]=1;a.hist[0]=259;a.hist[1]=260;
+ CHECK(eligibility(a,0,1,1,100,100,false)==0.&&eligibility(a,0,1,161,260,260,false)>0.,724)
 }

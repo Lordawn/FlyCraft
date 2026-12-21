@@ -6,6 +6,9 @@ const {assemble,snapshot}=require('../src/simulation.cjs')
 const {world}=require('../src/headless.cjs')
 function setup(capacity=5){
  const pop=new Lineage(3,1,()=>{},{capacity})
+ // Force the timing of conception in incubation and interruption fixtures only.
+ let draws=0
+ pop.pairDraw=()=>++draws%40===0?0:.99
  const state=[0,1,2].map(i=>({life:{x:i===1?10:0,y:1,z:0,energy:90,matingOpen:i!==1,lay:false,land:true,hurt:false,attack:false}}))
  return {pop,state,advance:t=>pop.advance(state,t)}
 }
@@ -20,9 +23,9 @@ test('empty slots, age, and one open partner cannot create a child',()=>{
  state[2].life.x=.95;state[2].life.energy=11
  assert.equal(advance(501).links.length,0)
 })
-test('each interruption resets 40 continuous contact steps',()=>{
+test('each interruption resets the contact count',()=>{
  for(const [k,v] of [['x',2],['matingOpen',false],['attack',true],['hurt',true]]){
-  const {state,advance}=setup()
+  const {pop,state,advance}=setup();pop.pairDraw=()=>.99
   for(let t=300;t<339;t++)assert.equal(advance(t).links[0].steps,t-299)
   const old=state[2].life[k];state[2].life[k]=v
   assert.equal(advance(339).costs.length,0)

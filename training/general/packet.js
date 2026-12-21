@@ -24,6 +24,11 @@ const rayAngles=Array.from({length:64},(_,k)=>{
 })
 // A fresh sampler owns each world's cache. Terrain deltas mark dirty columns.
 const climateColumns=new Float64Array(4225)
+const packetPorts=audioPorts.slice(0,32)
+if(dynamicPacket)for(let row=0;row<9;row++){
+ const el=.71-row*.246
+ dynamicPacket[1+row]=sin(el);dynamicPacket[10+row]=cos(el)
+}
 function refreshColumn(c){
  const wet=natural(c.x,c.z)===0?2:c.wet?1:0
  climateColumns[(c.z+32)*65+c.x+32]=(clamp(round(c.height),-1,10)+1)*4+wet
@@ -33,10 +38,6 @@ function visionPacket(){
  // Keep V8 trigonometry to avoid platform-dependent last-bit changes.
  const buf=dynamicPacket
  buf[0]=sat(.5+2*sin((hour()-6)*PI/12))
- for(let row=0;row<9;row++){
-  const el=.71-row*.246
-  buf[1+row]=sin(el);buf[10+row]=cos(el)
- }
  if(frameTick===1)for(const c of columns.values())refreshColumn(c)
  for(let k=0;k<slotsN;k++){
   const b=colony[k].body,A=b.angle,start=4244+k*198
@@ -108,7 +109,7 @@ function finishPacket(buf,off){
  data[3]=airBank;data[4]=airSources.length/2
  if(advanceAir)data.set(climateColumns,6)
  let at=4231+74*slotsN
- data.set(baseProfiles,at);at+=48;data.set(audioPorts.slice(0,32),at);at+=32
+ data.set(baseProfiles,at);at+=48;data.set(packetPorts,at);at+=32
  data.set(airSources,at);at+=airSources.length
  for(let k=0;k<slotsN;k++){
   const p=4231+74*k
@@ -121,11 +122,13 @@ function finishPacket(buf,off){
  }
  data[5]=at
  const table=data.subarray(at)
- table.fill(0,0,14000)
- let pos=14000
+ const sparse=!!job.sparseHeader;let entry=1
+ if(sparse)table[0]=mobileBins.size;else table.fill(0,0,14000)
+ let pos=sparse?1+3*mobileBins.size:14000
  for(const [id,list] of mobileBins){
   if(id< -3500||id>=3500)throw Error('spatial bounds')
-  const header=2*(id+3500)
+  const header=sparse?entry+1:2*(id+3500)
+  if(sparse){table[entry]=id+3500;entry+=3}
   table[header]=pos;table[header+1]=list.length
   let ptr=pos;pos+=list.length
   for(const b of list){

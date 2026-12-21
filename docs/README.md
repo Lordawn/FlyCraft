@@ -1,3 +1,3 @@
-# FlyCraft 文档
+# FlyCraft
 
-[使用手册](manual/README.md) · [安装与构建](manual/build.md) · [训练与统计](manual/training.md) · [English](manual/overview.md) · [许可](../LICENSE.zh-CN.md)
+[中文操作手册](manual/README.md) · [English guide](manual/overview.md) · [Build / 构建](manual/build.md) · [Training / 训练](manual/training.md)

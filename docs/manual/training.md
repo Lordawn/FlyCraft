@@ -1,69 +1,52 @@
-# 三世界训练与监控
+# Training / 训练
 
-[使用手册](README.md) · [安装与构建](build.md) · [模型许可](../../MODEL_LICENSE.md)
+Complete [setup](build.md) through the NVRTC step. Use the same PowerShell session. Obtain the two annotation files under their upstream terms. Keep the original neuron order.
 
-## 启动条件
+按[构建手册](build.md)准备数据并定位 NVRTC，继续使用同一 PowerShell 会话。请按上游许可取得以下两个文件并保留原神经元顺序。
 
-使用 Windows x64、Node.js 22 或更高版本、兼容的 NVIDIA GPU 与驱动。按构建说明准备连接组、MSVC、Windows SDK 和 NVRTC。以下两个注释文件需要自行按上游许可取得，基础安装不会下载。请确认使用 [第三方来源](../../THIRD_PARTY.md) 所列连接组对应的版本和神经元索引。
-
-| 文件位置 | 内容 |
+| Source / 来源 | Local path / 放置路径 |
 |---|---|
-| `data/connectome.bin.gz` | 连接组，可通过 `npm run setup -- --download` 准备 |
-| `data/annotations/neurons.csv.gz` | 与连接组索引顺序一致的神经元表 |
-| `data/annotations/Supplemental_file1_neuron_annotations.tsv` | 按神经元 ID 关联的 FlyWire 注释 |
-
-训练输入和动作范围由 `training/config/wiring.json` 定义。保持文件及数组顺序不变。在构建说明已设置 `$compiler` 的 PowerShell 会话中执行以下命令。
+| [Flybrain](https://github.com/snedea/flybrain/tree/9191824d17871b7851645782d53d23f213ddb938/data) | `data/annotations/neurons.csv.gz` |
+| [FlyWire v783](https://github.com/flyconnectome/flywire_annotations/tree/main/supplemental_files) | `data/annotations/Supplemental_file1_neuron_annotations.tsv` |
 
 ~~~powershell
 .\training\general\build-index.cmd $compiler.FullName
 .\training\staged\build-index.cmd $compiler.FullName
+.\training\independent\fast.cmd $compiler.FullName sparse
 npm test
+npm run train
 ~~~
 
-## 按批次运行
+Each batch runs 100 rounds of 300 simulated seconds. Routes A (general), B (pickup and placement) and C (adaptive) each use four 64 × 64 worlds with eight flies per world. Each round reshuffles the 32 flies within each route. Every world has four males and four females.
 
-一次只执行表中一条命令。第一批从连接组初始化。后续批次需要同版本前一批的完整存档，包括个体映射、FP64 权重、结构、逐轮记录和投放结果。每批分别运行 100 轮，完成后停止。请勿在训练过程中更换代码、数据或编译产物。
+每批 100 轮，每轮 300 模拟秒。A 综合、B 拾取与放下、C 自适应各有 4 个 64 × 64 世界。每轮在路线内重新分配 32 只果蝇，每世界 4 雄 4 雌。
 
-| 命令 | 轮次 | 前置条件 |
-|---|---:|---|
-| `npm run train` | 1–100 | 已完成构建 |
-| `npm run train:2` | 101–200 | 三个世界均完成第 100 轮及评估 |
-| `npm run train:3` | 201–300 | 三个世界均完成第 200 轮及评估 |
-| `npm run train:4` | 301–400 | 三个世界均完成第 300 轮及评估 |
+Open `runs/independent/panel/index.html` locally and select a route to view trends or export CSV. In a second terminal, run `npm run status` to check progress. Every ten rounds the program evaluates frozen models. At batch end it runs each route’s 32 flies together in a natural world and evaluates an untrained control. Run `npm run review` after completion.
 
-每个世界为 64 × 64 格，32 个独立个体。每轮随机分配 16 雄、16 雌，轮内和复活时保持不变。每轮 240 模拟秒，含 4,800 个环境步，每步 5 个 10 毫秒神经子步。每脑保留 134,178 个神经元与 2,698,236 条原始连接，使用 FP64 神经计算。
+在本地打开 `runs/independent/panel/index.html`，选择路线查看趋势或导出 CSV。可在另一终端用 `npm run status` 查看进度。每十轮进行冻结评估，批末每路线 32 只同场自然投放，另测未训练对照。结束后运行 `npm run review`。
 
-| 世界 | 目录前缀 | 课程 |
-|---|---|---|
-| A 综合 | general | 自由生存、农业、水利、制造、建筑、繁殖、携卵、战斗、进食 |
-| B 分阶段 | staged | 拾放训练，锁定体况，仅强化成功拾取和放下 |
-| C 探索 | explore | 第一批自适应选课，第二批交替觅食、战斗、技能与自由活动，第三批使用四级自然过渡场景，第四批练习拾取食物与进食 |
+## Pause and resume / 暂停与恢复
 
-自然过渡场景保持正常昼夜和自主移动。各级初始蝙蝠数依次为 4、8、12、16 只。前三档在部分出生点附近尝试放置果实，第四档不增加果实。第三批每五轮包含两轮过渡、一轮移动觅食、一轮专项技能和一轮自由生存。
+Create the stop file and wait for the process to exit at a round boundary.
 
-第四批探索路线每五轮包含两轮落地食物练习、一轮自然过渡、一轮技能训练和一轮自由生存。四档练习分别尝试在距出生点 0、1、2、3 格处放置食物，初始蝙蝠数为 0、4、8、12 只。面板分别显示上轮食物拾取和手持进食的次数、均值及覆盖个体数。
+创建停止标记，等程序在轮末退出。
 
-正向强化按单个模型本轮同一行为的完成次数衰减，最低为原幅度的 50%。复活保留计数，新一轮归零。死亡惩罚不衰减。
+~~~powershell
+New-Item -ItemType File -Path runs/independent/STOP
+~~~
 
-## 查看行为和投放结果
+After the process exits, remove the stop file and repeat the same batch command to resume. Keep the same source, binaries and data.
 
-保持命令行进程运行，打开 [训练面板](../../runs/training/behaviors/index.html)。本地文件每 10 秒左右刷新。每 15 分钟记录一次统计。选项卡、图表和 CSV 均按世界分开，硬件数据为整机用量。
+进程退出后移除停止标记，重复原批次命令续跑。保持代码、编译产物和输入数据一致。
 
-1. 用顶部标签切换世界。状态卡显示轮次、场景、当前步数和上一轮模拟倍速。冻结评估和投放结束后才增加已完成轮数。
-2. 在趋势区选择批次和行为，可叠加最多四条曲线，查看逐轮值、近 5 或 10 轮均值。点按或悬停查看轮号和场景。按批次对齐时，表格只比较各批相同长度的区间。未完成轮次不补零。
-3. 在个体区选择本批累计、近十轮或上一轮。均值含全部 32 只，覆盖为非零个体数。受孕次数按配对计，受孕参与按双方计。逐轮与逐脑 CSV 分别导出。
-4. 每 10 轮执行冻结对照。每批末轮在自然世界分别投放未训练组和训练组，无补给、无复活，允许后代加入。每组最长 1,800 模拟秒，评估事件不计入训练曲线。
+~~~powershell
+Remove-Item -LiteralPath runs/independent/STOP
+~~~
 
-## 存档与恢复
+Start another batch only after reviewing the completed one. For example, run `npm run train:2` for rounds 101–200.
 
-存档位于 `runs/training/<前缀>-trio-<批号>/`，批号为 01、02、03、04。每个目录内的 `A/` 均表示该路线唯一的世界。`batch.json` 记录批次状态，`A/state.json` 指向轮换权重库。不要删除前一批的文件。
+完成本批复核后再开始下一批。例如，运行 `npm run train:2` 执行第 101–200 轮。
 
-在目标路线目录创建名为 `pause` 的空文件可请求轮末暂停。等待状态变为 `paused` 且工作进程退出。恢复前移走标记，保持对应批次的监控进程运行。若已退出，先重新执行该批次的启动命令。只对仍处于暂停状态的路线执行恢复命令。
+Keep `runs/independent/initial/` and `live/` together for resuming. Retain `history` and `checkpoints` under the same directory for full reports. Back up the entire directory before starting a new population.
 
-| 路线 | 第 1 批恢复命令 |
-|---|---|
-| A | `node training/general/start.cjs --resume` |
-| B | `node training/staged/start.cjs --resume` |
-| C | `node training/general/start.cjs --explore --resume` |
-
-第二批使用 `node training/next/start.cjs general --resume`。第三批使用 `node training/next/start.cjs general --third --resume`。第四批使用 `node training/next/start.cjs general --fourth --resume`。将 general 替换为 staged 或 explore 可恢复相应路线。若面板无读数，检查终端错误、输入文件和编译产物。
+续训需同时保留 `runs/independent/` 下的 `initial` 和 `live`。完整报告还需保留同目录的 `history` 和 `checkpoints`。新建种群前备份整个目录。

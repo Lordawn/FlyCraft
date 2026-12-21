@@ -27,7 +27,7 @@ D void hatchField(Task& a,U t){
   b.generation=p.id;b.x=b.ax=egg.x;b.z=b.az=egg.z;
   b.y=a.cells[cell(b.x,b.z)].height+.64;
   b.angle=R(mix(a.seed^p.id))*0x1p-32*6.283185307179586;
-  b.energy=72;b.hp=b.previous=100;b.hydration=.78;b.hunger=32;
+  b.energy=72;b.hp=b.previous=100;b.hunger=32;
   for(U c=0;c<C;c++)b.width[c]=f.widths[p.source][c];
   for(U j=0;j<a.qty;j++)if(a.body[j].partner==i+1)a.body[j].steps=a.body[j].partner=0;
   for(U j=0;j<34;j++)if(a.world->mobs[j].attacker==i)a.world->mobs[j].angry=0;
@@ -109,13 +109,13 @@ KERNEL(sense){
  Body& b=a.body[f];R* r=a.rates+1312*f;
  if(b.dead)return;
 
- b.hydration=1.-r[87];b.gut=r[88];b.pain=r[86];b.previous=b.hp;
+ b.gut=r[88];b.pain=r[86];b.previous=b.hp;
 }
 KERNEL(pairing){if(!threadIdx.x)social(a,a.world->tick+1);}
 D bool eat(Task& a,U f,U t){
  Body& b=a.body[f];World& s=*a.world;
  if(b.rest>t||b.impact)return false;
- if(b.signal[DRINK]&&b.hand==Water){b.hand=0;b.hydration=sat(b.hydration+.4);b.rest=t+12;a.flow[f*48+DRINK].completed++;b.energy=fmin(100.,b.energy+9);return true;}
+
  if(!b.signal[EAT])return false;
  int p=nearby(a,b,EAT,1.2,t);bool meat=false;
  if(p>=0){
@@ -129,7 +129,7 @@ D bool eat(Task& a,U f,U t){
  if(!meat&&rnd(s)<.65){if(emptyHand(b))b.hand=Seed;else a.cells[cell(b.x,b.z)].loose[Seed]++;s.seedDrops++;}
  if(b.foodSince){s.foodWait+=t-b.foodSince;s.foodResponses++;b.foodSince=0;}
  if(a.field)a.field->log[b.pedigree.id-1].meals=++b.pedigree.meals;
- s.meals++;s.meatMeals+=meat;b.gut=sat(b.gut+(meat?1.1:.55));b.hydration=sat(b.hydration+(meat?.25:.76)*.35);
+ s.meals++;s.meatMeals+=meat;b.gut=sat(b.gut+(meat?1.1:.55));
  R before=b.hunger;
  b.rest=t+34;fuel(a,f,meat?-80.:-40.);
  if(before>b.hunger){
@@ -175,6 +175,10 @@ D void reproductiveSignals(Task& a,U f,U t){
 D void actOne(Task& a,U f,U t){
  World& s=*a.world;Body& b=a.body[f];if(b.dead)return;
  reproductiveSignals(a,f,t);
+ // A stronger flight command can move the worker outside reach.
+ bool moved=sustained(b.job)&&b.target&&!b.signal[REST]&&
+  fmax(b.signal[WING],fmax(b.signal[REVERSE],b.signal[LIFT]))>b.signal[b.job];
+ if(moved)move(a,f,t);
  if(work(a,f,t))return;
  if(b.impact&&t>=b.impact)impact(a,f,t);
  if(b.signal[HIT]&&t>=b.swing&&b.energy>=4){
@@ -187,7 +191,7 @@ D void actOne(Task& a,U f,U t){
   }
   for(U j=0;j<n&&t>=b.cool;j++)if(plan(a,b,tasks[j],t))break;
  }
- if(!work(a,f,t))move(a,f,t);
+ if(!work(a,f,t)&&!moved)move(a,f,t);
 }
 KERNEL(decode){
  U f=threadIdx.x;

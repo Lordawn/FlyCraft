@@ -48,11 +48,15 @@ function applyNeural(output){
  }
  displaySignals(a)
  rest=max(0,rest-dt)
- if(workTick())return
+ const moving=pack.job?.maintained&&pack.job.c&&(
+  a.direct?Math.max(a.direct.wing||0,a.direct.lift||0,a.direct.reverse||0)>(a.direct[pack.job.command]||0):
+  a.thrust>2.5||a.lift>.8)
+ if(moving)moveBody(a)
+ if(workTick(a))return
  resolveImpact()
  if(a.strike)strike()
  let ate=false
- if(a.drink&&!rest&&impact===Infinity&&pack.water>0){pack.water--;hydration=sat(hydration+.4);rest=.6;ate=true}
+
  if(a.bite&&!rest&&impact===Infinity){
   const food=fruits.find(f=>hypot(x-f.position.x,z-f.position.z)<1.2&&abs(y-f.position.y-.65)<1.65)
   if(food){
@@ -66,7 +70,10 @@ function applyNeural(output){
  }
  if(ate)restore(laborRules.mealRecovery)
  if(!ate&&!pack.job)work(a)
- if(workTick())return
+ if(workTick(a))return
+ if(!moving)moveBody(a)
+}
+function moveBody(a){
  angle+=dt*a.yaw
  if(impact===Infinity&&!court.locked)restore(dt*laborRules.recovery*(hunger>=90?.45:1))
  // Fixed training rounds allow yaw and all interactions but no translation.
@@ -102,6 +109,6 @@ function decodeDirect(m,s){
  const idle=active('rest')
  return {tick:round(age/dt),direct:s,defend,matingClose,secrete:active('call'),matingOpen:!matingClose&&active('accept'),lay:active('lay'),
   yaw:idle?0:clamp((right*.83-left)*2.7,-3,3),thrust:idle?0:active('reverse')?-2:min(3.5,wing*10),
-  lift:active('descend')?0:min(1,lift),strike:!defend&&active('hit'),bite:active('eat'),drink:active('drink'),
+  lift:active('descend')?0:min(1,lift),strike:!defend&&active('hit'),bite:active('eat'),
   plant:active('sow'),fitGate:active('gate'),hinge:active('open')||active('close')?(s.open||0)>(s.close||0)?1:-1:0}
 }

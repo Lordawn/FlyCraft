@@ -68,6 +68,8 @@ function startTask(type,c,commit,source=type){
  if(pack.job||!hp||hurt>0||age<pack.cool||impact!==Infinity||court.locked)return false
  if(energy+1e-8<cost){economy.denied++;pack.cool=age+.4;return false}
  const j={id:identity(),type,source,c,commit,start:round(age/dt),steps:round(seconds/dt),done:0,cost,paid:0,cmd:{...action},motor:signal.motor.slice()}
+ j.maintained=['collect','kiln','chest','bucket','fence','buildFence','gate','install','dismantle','ignite'].includes(type)
+ j.command=type;j.until=j.start+4
  pack.job=j
  economy.started++
  const row=economy.tasks[type]??={started:0,finished:0,interrupted:0,invalid:0,spent:0}
@@ -75,11 +77,37 @@ function startTask(type,c,commit,source=type){
  laborLog('started',j)
  return true
 }
-function workTick(){
+function workTick(a={}){
  const j=pack.job
  if(!j)return false
  if(!hp||hurt>0||energy+1e-8<j.cost-j.paid){
   finishTask('interrupted');return false
+ }
+ const now=round(age/dt)
+ if(j.maintained&&now>j.start){
+  const drive=a.direct?.[j.command]??(a.direct?0:
+   j.type==='collect'?a.collect:j.type==='ignite'?a.use:j.type==='gate'?a.fitGate:
+   ['buildFence','install'].includes(j.type)?a.drop:j.type==='dismantle'?a.grip:
+   a.build&&['kiln','bucket','chest','fence'][a.variant%4]===j.type)
+  const reach=j.type!=='collect'?2.05:j.source==='chop'?1.46:['collect','harvest'].includes(j.source)?1.2:1.5
+  const away=j.c&&(hypot(x-j.c.x,z-j.c.z)>reach||abs(y-j.c.height)>=2.5)
+  const eating=a.bite&&!rest&&(pack.food||pack.meat||fruits.some(f=>hypot(x-f.position.x,z-f.position.z)<1.2&&abs(y-f.position.y-.65)<1.65))
+  if(drive)j.until=now+4
+  if(away||a.strike||eating||now>=j.until){
+   finishTask('interrupted');pack.cool=age;return false
+  }
+  if(a.direct){
+   const site=localCell(c=>c.station,1.95)?.station
+   for(const k of Object.keys(a.direct).sort((l,r)=>a.direct[r]-a.direct[l])){
+    if(k===j.command||a.direct[k]<=drive)continue
+    pack.job=null
+    if(directTask(k,a,site)){
+     const next=pack.job;pack.job=j;finishTask('interrupted')
+     pack.job=next;next.command=k;pack.cool=age;return true
+    }
+    pack.job=j
+   }
+  }
  }
  if(round(age/dt)>j.start+j.done){
   const paid=pay('work',j.cost*(j.done+1)/j.steps-j.paid)
@@ -247,7 +275,7 @@ function directWork(a){
  const signals=a.direct
  for(const k of Object.keys(signals).sort((l,r)=>signals[r]-signals[l])){
   a.intent=k
-  if(directTask(k,a,site))return true
+  if(directTask(k,a,site)){pack.job.command=k;return true}
   if(age<pack.cool)return false
  }
  return false

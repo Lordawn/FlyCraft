@@ -124,7 +124,7 @@ D int nearby(Task& a,Body& b,U cmd,R radius,U t){
  return answer;
 }
 // Source tags are physical job kinds, never independent action requests.
-D bool reservedGather(U cmd){return cmd==DIG||cmd==CHOP||cmd==WOOD||cmd==STONE||cmd==ORE||cmd==HARVEST;}
+D bool reservedGather(U cmd){return cmd==DRINK||cmd==DIG||cmd==CHOP||cmd==WOOD||cmd==STONE||cmd==ORE||cmd==HARVEST;}
 D int gatherTarget(Task& a,Body& b,U &kind,U &item,U t){
  int target=-1;R best=2.25;
  for(int i=nearInt(b.x)-2;i<=nearInt(b.x)+2;i++)for(int j=nearInt(b.z)-2;j<=nearInt(b.z)+2;j++){
@@ -141,6 +141,9 @@ D int gatherTarget(Task& a,Body& b,U &kind,U &item,U t){
  }
  if(target<0){target=nearby(a,b,91,.87,t);if(target>=0){kind=DIG;item=Soil;}}
  return target;
+}
+D bool sustained(U c){
+ return c==COLLECT||c==KILN||c==CHEST||c==BUCKET||c==FENCE||c==BUILD||c==GATE||c==INSTALL||c==DISMANTLE||c==SMELT||c==POTTERY;
 }
 D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false,U *costKey=nullptr){
  if(reservedGather(cmd))return false;
@@ -217,6 +220,7 @@ D bool plan(Task& a,Body& b,U cmd,U t,bool probeOnly=false,U *costKey=nullptr){
  R cost=s.costs[kind*2+1];
  if(b.energy+1e-8<cost){channel.denied++;s.denied++;b.cool=t+8;return false;}
  b.gather=kind;b.job=cmd;b.start=t;b.due=t+U(s.costs[2*kind]*20+.5);b.paid=0.;b.jobAnchor=b.read[cmd];
+ b.maintainUntil=t+4;b.anchorCount=1;b.anchors[0]=b.jobAnchor;
  b.item=item;b.target=k+1;b.toolID=uid;b.version=k<0?0:(cmd==COLLECT&&item==Food?a.cells[k].fruitID:a.cells[k].rev);
  channel.started++;s.started++;return true;
 }
@@ -322,6 +326,33 @@ D bool work(Task& a,U f,U t){
  if(b.dead||t<b.hurt||b.energy+1e-8<cost-b.paid){
   Funnel& u=a.flow[f*48+b.job];u.interrupted++;if(t<b.hurt)u.injury++;else u.exhausted++;
   b.job=0;b.cool=t+5;s.interrupted++;return false;
+ }
+ if(sustained(b.job)&&t>b.start){
+  R strength=b.signal[b.job];
+  bool conflict=(b.signal[HIT]&&t>=b.swing&&b.energy>=4.)||
+   (b.signal[EAT]&&t>=b.rest&&(b.hand==Food||b.hand==Meat||nearby(a,b,EAT,1.2,t)>=0));
+  for(U j=6;j<=37&&!conflict;j++)if(j!=b.job&&b.signal[j]>strength){
+   U costKey=j;
+   if(plan(a,b,j,t,true,&costKey)&&b.energy>=s.costs[costKey*2+1])conflict=true;
+  }
+  bool away=false;
+  if(b.target){
+   U site=b.target-1;
+   R reach=b.job==COLLECT?(b.item==Food?1.15:b.item==Meat?1.2:b.gather==CHOP?1.46:1.5):2.05;
+   away=range(b,site)>reach*reach||fabs(b.y-a.cells[site].height)>=2.5;
+  }
+  if(conflict||away||(!strength&&t>=b.maintainUntil)){
+   a.flow[f*48+b.job].interrupted++;s.cancelled[f*48+b.job]++;s.interrupted++;
+   b.job=0;b.cool=t;return false;
+  }
+  if(strength){
+   b.maintainUntil=t+4;
+   U anchor=b.read[b.job];
+   if(anchor&&anchor!=b.anchors[b.anchorCount-1]){
+    if(b.anchorCount>=64){s.failed=715;return false;}
+    b.anchors[b.anchorCount++]=anchor;
+   }
+  }
  }
  R next=cost*(t-b.start)/(b.due-b.start);
  b.energy-=next-b.paid;s.labor+=next-b.paid;b.paid=next;

@@ -55,7 +55,7 @@ KERNEL(chemoAudio){
  R humidity=sat(.23+.14*(1.-day)+airValue(grid,2,b.x,b.y,b.z)*1.25);
  R temp=16.+7.*day+airValue(grid,3,b.x,b.y,b.z)*11.-humidity*2.-.24*b.y;
  out[14]=sat((temp-21.)/12.);out[15]=sat((21.-temp)/12.);out[85]=humidity*.25;
- out[87]=1.-sat(b.hydration-.05*(.002+.004*(1.-humidity))+.05*out[34]*.06);
+ stateFeedback(b,a.world->tick,out);
  R* profiles=data+4231+74*a.qty;
  for(U side=0;side<2;side++){
   R u=p[1+2*side],v=p[2+2*side],h=b.y;

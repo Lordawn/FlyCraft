@@ -174,10 +174,10 @@ function climate(objects,day){
   heat.inject(c.x,c.height,c.z,day*(water?.006:c.wet?.027:.063))
  }
 }
-let gut=0,hydration=.78,pain=0,previousHp=100,lastSense=null,temperature=22
+let gut=0,pain=0,previousHp=100,lastSense=null,temperature=22
 function digest(mat){
  gut=sat(gut+mat.sugar*.55)
- hydration=sat(hydration+mat.moisture*.35)
+
 }
 function microClimate(u,h,v,day){
  const humidity=sat(.23+.14*(1-day)+moisture.sample(u,h,v)*1.25)
@@ -295,7 +295,7 @@ function sense(advanceClimate=true){
  const vibration=(soundL+soundR)/2
  pain=max(pain*.89,sat((previousHp-hp)/12));previousHp=hp
  gut=max(0,gut-dt*.033)
- hydration=sat(hydration-dt*(.002+.004*(1-humidity))+dt*water*.06)
+
  const wing=.5+.5*sin(age*28)*min(1,velocity)
  const mechanics=[sat(vibration),sat(velocity/4),sat(.5+vertical*.35),wing,sat(abs(action?.yaw??0)/3),sat((y-ground(x,z))/3)]
  const eggs=eggSense(court,age)
@@ -303,7 +303,8 @@ function sense(advanceClimate=true){
   pheromone:(pheromoneL+pheromoneR)/2,noseL,noseR,scent:(noseL+noseR)/2,volatile:(volatileL+volatileR)/2,
   contact:sat(contact),touch,mechanics,taste,bitter,water,humidity,pain,
   warm:sat((temperature-21)/12),cool:sat((21-temperature)/12),load:hasLoad()?1:0,
-  thirst:1-hydration,gut,hunger:hunger/100,fatigue:1-energy/100}
+  openRemaining:court.openTicks/60,mating:+!!court.locked,working:+!!pack.job,
+  workProgress:pack.job?.steps?sat(pack.job.done/pack.job.steps):0,gut,hunger:hunger/100,fatigue:1-energy/100}
 }
 function senseHud(){
  const s=lastSense
@@ -327,7 +328,7 @@ function senseHud(){
  $('eggSense').textContent=s.gravid?'携卵 '+round(s.eggMaturity*100)+'% · '+round(s.abdominalLoad*100)+'%':'未携卵'
  const healthBand=s.condition.indexOf(max(...s.condition))
  $('condition').textContent=['良好','轻伤','重伤','危重'][healthBand]+' · '+s.condition.map(v=>'▁▂▃▄▅▆▇█'[round(7*v)]).join('')
- $('phys').textContent='饱腹 '+round(100*s.gut)+'%　水合 '+round(100*hydration)+'%'
+ $('phys').textContent='饱腹 '+round(100*s.gut)+'%　劳动进度 '+round(100*s.workProgress)+'%'
  const values=[s.taste,s.bitter,s.water,s.mechanics[0],max(...s.touch),s.pain]
  const bars=$('stimuli').children
  values.forEach((value,j)=>{bars[j].style.setProperty('--level',round(value*100)+'%');bars[j].title=(100*value).toFixed(1)+'%'})

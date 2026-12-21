@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm')
 const {names,labels,collect}=require('../scripts/behavior-distribution.cjs')
-const root=__dirname+'/../runs/training/behaviors/'
+const root=__dirname+'/../runs/independent/panel/'
 const script=fs.readFileSync(root+'index.html','utf8').split('<script>')[1].split('</script>')[0]
 const routes=['general','staged','explore']
 function panel(trio){
@@ -35,7 +35,7 @@ function fixture(){
   const r={first:1,ids,rows:[row]}
   return {title,ids,completed:1,data:[0,10,1].map(n=>collect(r,n).metrics)}
  })
- return {worlds,names,labels,time:new Date().toISOString()}
+ return {base:0,end:100,roundSeconds:300,roundTicks:6000,worlds,names,labels,time:new Date().toISOString()}
 }
 async function verify(data){
  const {ctx,get,open}=panel(data)
@@ -46,5 +46,5 @@ async function verify(data){
  }
  for(let i=0;i<3;i++){await open(i);assert.equal(get('period').selectedIndex,i);assert.equal(get('action').value,['sow','place','eat'][i])}
 }
-test('single-world table, distribution, filters and CSV',()=>verify(fixture()))
-if(process.env.FLYCRAFT_PANEL_LIVE==='1')test('local snapshot',()=>verify(JSON.parse(fs.readFileSync(root+'trio.js','utf8').slice(12,-1))))
+test('route table, distribution, filters and CSV',()=>verify(fixture()))
+if(process.env.FLYCRAFT_PANEL_LIVE==='1')test('local snapshot',()=>verify(JSON.parse(fs.readFileSync(root+'trio-away.js','utf8').slice(12,-1))))
